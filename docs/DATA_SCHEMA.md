@@ -160,6 +160,8 @@ DataController.Changed:Connect(function(section, value) ... end)
 | `CultivationAbsorbStone` | RemoteFunction | C→S | `() -> (ok, reason, exp)` | CultivationService |
 | `CultivationGetBreakthroughInfo` | RemoteFunction | C→S | `() -> { CanAttempt, Reason, Chance, Realm }` | CultivationService |
 | `CultivationBreakthrough` | RemoteFunction | C→S | `(confirm) -> (ok, reason, { Success, Chance, LostExp, Realm }?)` | CultivationService |
+| `BodyGetBreakthroughInfo` | RemoteFunction | C→S | `() -> { CanAttempt, Reason, Chance, Realm }` | BodyService |
+| `BodyBreakthrough` | RemoteFunction | C→S | `(confirm) -> (ok, reason, { Success, Chance, LostExp, Realm }?)` | BodyService |
 
 **ขั้นตอนเพิ่ม Remote ใหม่**
 1. เพิ่มชื่อและคำอธิบายใน `Net/Remotes.luau` ตั้งชื่อขึ้นต้นด้วยระบบของตัวเอง เช่น `ShopBuy`, `SectJoin`
@@ -593,7 +595,55 @@ LifeService.NeedsDepleted:Connect(function(player) end) -- หิว/หิว�
 - **ชื่อขั้น:** ใช้ `GameIds.realmLabel("Qi", realm, stage)`
 - **เรียกจากปุ่ม/มือถือ:** `CultivationController:ToggleMeditating()`, `:AbsorbSpiritStone()`, `:GetBreakthroughInfo()`, `:Breakthrough()`
 
-## 15. การทดสอบ
+## 15. ฝึกร่างกาย (BodyService) — Issue #22
+
+**ไฟล์:** `Config/BodyConfig.luau`, `Services/BodyService.luau` ใช้ `CultivationMath` และ `LifeService` ร่วมกับสายปราณ
+**ตัวเลข:** [PROTOTYPE DEFAULT] ตาม Prompt หัวข้อ 7, 9 ส่วนค่าที่ Prompt ไม่ได้ระบุ มีป้าย `[เสนอ]` ใน config
+
+### จุดฝึก (คนที่ 4 วาง Part แล้วติด tag server สร้าง ProximityPrompt ให้เอง)
+| tag | ท่า | Body EXP ฐาน | Stamina | cooldown |
+|---|---|---|---|---|
+| `Body_PunchPost` | ชกเสาไม้ | 1 | 5 | 1 วิ |
+| `Body_LiftWeights` | ยกน้ำหนัก (กดค้าง 1 วิ) | 3 | 12 | 2.5 วิ |
+| `Body_RockPickup` → `Body_RockDrop` | แบกหินวิ่ง: ยกที่จุด A แล้ววางที่จุด B ห่างอย่างน้อย 20 stud ภายใน 90 วิ | 5 (ตอนวาง) | 15 (ตอนยก) | — |
+| `Body_Waterfall` (Part ครอบพื้นที่) | ฝึกใต้น้ำตก กดเริ่ม/หยุด ต้องยืนอยู่ในเขต | 12 ต่อ 10 วิ | 0.3 ต่อวินาที | — |
+
+- **Body EXP:** `ฐาน × ค่าเฉลี่ยตัวคูณ (กระดูก, ร่างกาย) × ตัวคูณสถานที่ × ประสิทธิภาพจากความหิว`
+  - **ตัวคูณคุณสมบัติ:** ระดับ 0–4 = 0.5/1/1.5/2/3 ค่าเดียวกับสายปราณ
+  - **ตัวคูณสถานที่:** Part ที่ติด tag `BodyTrainingSpot` ใช้ attribute `Multiplier` เช่น ค่ายทหารหมิง 1.5, ลานวัดพุทธ 1.5 ส่วนเขต `ForbiddenLand` = 4
+- **ระหว่างฝึกและหลังฝึก 5 วิ:** นับเป็นสถานะ `BodyTraining` หิว 3 / หิวน้ำ 4.5 ต่อนาที
+- **ระหว่างแบกหิน:** เดินช้าลงเหลือ 0.85 เท่า
+- **ฝึกไม่ได้เมื่อ:** ล้า (`Overtrained`), บาดเจ็บ (`Injured`), อยู่ในการต่อสู้ (`InCombat`), นั่งสมาธิอยู่ (`Meditating`) หรือหิว/หิวน้ำหมด (`TooHungry`)
+
+### กล้ามเนื้อล้า (Overtraining)
+- **ติดเมื่อ:** ฝืนฝึกตอน Stamina ไม่พอค่าท่านั้น จะติดกล้ามเนื้อล้า **60 วิ**
+- **ผล:** เดินช้าเหลือ 0.6 เท่า (ผ่าน `LifeService:SetSpeedModifier`) และฝึกกายไม่ได้
+- **หายเร็วขึ้น:** ระหว่างพักผ่อน (สถานะ `Rest`) หายเร็วขึ้น 4 เท่า ยาฟื้นฟูยังไม่มี รอระบบปรุงยา
+- **เข้าเกมใหม่ไม่หาย:** เวลาหายเก็บใน `Counters.OvertrainedUntil`
+
+### ขั้นพลังกายา
+- **กติกาขั้น:** เหมือนสายปราณ มนุษย์ 50 EXP เข้า**หลอมเนื้อ ขั้น 1** ขั้น 1–8 ขึ้นเอง และขั้น 9 ตัน
+- **ทะลวงขั้นกายา:** `BodyGetBreakthroughInfo` / `BodyBreakthrough(true)`
+  - **โอกาสสำเร็จ:** ใช้สูตรเดียวกับสายปราณ แต่ใช้ระดับ**กระดูกหรือร่างกายที่สูงกว่า**
+  - **ล้มเหลว:** เสีย EXP 10/20/30% และบาดเจ็บ 120 วิ
+- **โบนัสจากกายา:**
+  - **Max HP:** `100 + 20 × ดัชนีกายา` อัปเดตทันทีเมื่อขึ้นขั้น และตอนเกิดใหม่
+  - **Max Stamina:** `100 + 3 × ดัชนีกายา` อยู่ใน LifeService แล้ว
+- **Signal:** `BodyService.Advanced(player, realm, stage)`, `Trained(player, kind, ok, reason, exp)`
+
+### สำหรับระบบอื่น
+```lua
+BodyService:GrantBodyExp(player, 5, "job:delivery") -- งานแบกของส่ง/ขุดแร่: รวมไม่เกิน 60 EXP ต่อนาที คืน EXP ที่ได้จริง
+BodyService:IsOvertrained(player)
+LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปรับความเร็วเดิน (nil = ลบ) ตัวคูณทุกตัวคูณกัน
+```
+
+### สำหรับ HUD (คนที่ 5)
+- attribute บน `Player`: `BodyRealm`, `BodyStage`, `BodyExp`, `BodyExpRequired`, `OvertrainedUntil`, `CarryingRock`, `WaterfallTraining`, `BodyTrainResult`
+  - `BodyTrainResult` เป็นผลล่าสุด เช่น `"Ok:+3"`, `"Overtrained"`, `"Cooldown"`
+- **ชื่อขั้น:** `GameIds.realmLabel("Body", realm, stage)`
+
+## 16. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**
 - `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`
