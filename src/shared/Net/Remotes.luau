@@ -28,6 +28,14 @@ Remotes.Functions = table.freeze({
 	-- [CurrencyService] C→S: (fromId: CurrencyId, toId: CurrencyId, fromAmount: integer) -> (ok, reason, received)
 	-- แลกเงินที่จุดแลกเงิน ต้องยืนใกล้จุดที่ติด tag CurrencyExchangePoint
 	CurrencyExchange = "C→S (fromId, toId, fromAmount) -> (ok, reason, received) แลกเงินที่จุดแลกเงิน",
+
+	-- [ShopService] C→S: (shopId, itemId, quantity: integer) -> (ok, reason)
+	-- ซื้อของจากร้าน ต้องยืนใกล้จุดที่ติด tag ของร้านนั้น (ShopConfig.Shops[shopId].Tag)
+	ShopBuy = "C→S (shopId, itemId, quantity) -> (ok, reason) ซื้อของจากร้านค้า",
+
+	-- [ShopService] C→S: (talentId, fromTier: integer) -> (ok, reason, newTier)
+	-- อัปเกรดคุณสมบัติ 1 ขั้นที่ตลาดมืด ต้องยืนใกล้จุดที่ติด tag BlackMarket
+	BlackMarketUpgradeTalent = "C→S (talentId, fromTier) -> (ok, reason, newTier) อัปเกรดคุณสมบัติที่ตลาดมืด",
 })
 
 return table.freeze(Remotes)
