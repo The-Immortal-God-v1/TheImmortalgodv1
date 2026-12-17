@@ -17,6 +17,9 @@ Remotes.Events = table.freeze({
 	-- [DataService] S→C: (section: SectionKey, value: any, version: number)
 	-- ข้อมูลส่วน section ของผู้เล่นคนนี้เปลี่ยน ส่งค่าใหม่ทั้ง section
 	DataChanged = "S→C (section, value, version) ข้อมูลส่วนหนึ่งของผู้เล่นเปลี่ยน",
+
+	-- [LifeService] C→S: (wantsSprint: boolean) กด/ปล่อยปุ่มวิ่งเร็ว
+	LifeSetSprint = "C→S (wantsSprint) กด/ปล่อยปุ่มวิ่งเร็ว",
 })
 
 -- RemoteFunction (client ถาม server รอคำตอบ) ห้ามใช้ server ถาม client
@@ -48,6 +51,9 @@ Remotes.Functions = table.freeze({
 	SectClaimStipend = "C→S () -> (ok, reason, reward|waitSeconds) รับเบี้ยเลี้ยง",
 	-- C→S: (itemId, quantity) -> (ok, reason, contributionGained) บริจาคไอเทมให้สำนัก
 	SectDonate = "C→S (itemId, quantity) -> (ok, reason, gained) บริจาคไอเทมให้สำนัก",
+
+	-- [LifeService] C→S: (itemId) -> (ok, reason) กิน/ดื่ม/กินยา 1 ชิ้นจากกระเป๋า
+	LifeConsume = "C→S (itemId) -> (ok, reason) กิน/ดื่ม/กินยา",
 })
 
 return table.freeze(Remotes)

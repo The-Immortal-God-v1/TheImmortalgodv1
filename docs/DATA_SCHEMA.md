@@ -154,6 +154,8 @@ DataController.Changed:Connect(function(section, value) ... end)
 | `SectRequestPromotion` | RemoteFunction | C→S | `() -> (ok, reason, rank)` | SectService |
 | `SectClaimStipend` | RemoteFunction | C→S | `() -> (ok, reason, reward \| waitSeconds)` | SectService |
 | `SectDonate` | RemoteFunction | C→S | `(itemId, quantity) -> (ok, reason, gained)` | SectService |
+| `LifeSetSprint` | RemoteEvent | C→S | `(wantsSprint: boolean)` | LifeService |
+| `LifeConsume` | RemoteFunction | C→S | `(itemId) -> (ok, reason)` | LifeService |
 
 **ขั้นตอนเพิ่ม Remote ใหม่**
 1. เพิ่มชื่อและคำอธิบายใน `Net/Remotes.luau` ตั้งชื่อขึ้นต้นด้วยระบบของตัวเอง เช่น `ShopBuy`, `SectJoin`
@@ -472,7 +474,60 @@ KarmaService:SetConsensualDuel(a, b, true)                  -- ระบบด�
 - **Signal ให้ระบบอื่นฟัง:** `DeathService.PlayerDied(victim, killer?, kind?, lostItems)`
 - **ยังไม่มีในงานนี้:** จุดเกิดใหม่และอาการบาดเจ็บหลังตาย เป็นงานของระบบชีวิต (คนที่ 2)
 
-## 13. การทดสอบ
+## 13. ระบบชีวิต (LifeService) — Issue #18
+
+**ไฟล์:** `Config/LifeConfig.luau`, `Util/LifeMath.luau` (pure), `Services/LifeService.luau`, `client/Controllers/LifeController.luau`
+**ตัวเลข:** [PROTOTYPE DEFAULT] ตาม Prompt หัวข้อ 7 ส่วนค่าที่ Prompt ไม่ได้ระบุ มีป้าย `[เสนอ]` ใน config
+
+### ความหิว / หิวน้ำ (ลดต่อนาที ตามสถานะ)
+| สถานะ | Hunger | Thirst | Stamina ฟื้น/วินาที |
+|---|---|---|---|
+| Idle | 1 | 1.5 | 8 |
+| Walking | 1.5 | 2 | 5 |
+| Running (วิ่งเร็ว) | 2 | 3 | — (ใช้ 3/วินาที) |
+| Combat | 3 | 4 | — |
+| Meditation | 1 | 1.5 | 5 |
+| BodyTraining | 3 | 4.5 | — |
+| Work | 2 | 3 | — |
+| Rest | 0.5 | 0.75 | 20 |
+
+**กติกา**
+- **ขอบเขตปราณช่วยลดความหิว:** อัตราลดคูณด้วยตัวคูณตามขอบเขต (Realm 0–9 = 100/95/90/75/50/35/20/10/5/0%) ขอบเขต 9 (เทพอมตะ) ไม่หิวเลย
+- **หิวหรือหิวน้ำต่ำกว่า 40:** Stamina ฟื้นได้แค่ครึ่งเดียว
+- **ต่ำกว่า 20:** ประสิทธิภาพการฝึกเหลือ 0.5 ถ้าเหลือ 0 ฝึกไม่ได้ และระบบยิง `NeedsDepleted`
+- **ไม่มีการอดตาย**
+- **การเซฟ:** Hunger/Thirst เซฟลง `Life` ทุก 10 วินาที ตอนกิน และตอนออกเกม
+- **Stamina:** เป็นค่า runtime มีค่าสูงสุด `100 + 3 × ดัชนีกายา` (ดัชนี = `(Realm-1)×9 + Stage`) เต็มใหม่ตอนเกิด
+
+### วิ่งเร็ว
+- **บน PC:** กด Shift (`LifeController`) แต่ถ้ากำลังพิมพ์หรือกดบน UI จะไม่วิ่ง
+- **บนมือถือ:** UI ต้องเรียก `LifeController:SetSprint(true/false)`
+- **การทำงานฝั่ง server:**
+  - ความเร็ว 16 → 24 และใช้ Stamina 3/วินาทีเฉพาะตอนขยับ
+  - เริ่มวิ่งได้เมื่อมี Stamina ≥ 5 ถ้าหมดจะกลับเป็นเดินเอง
+  - ถ้ามีสถานะอื่นตั้งไว้ (เช่น ทำงาน, นั่งสมาธิ) จะวิ่งเร็วไม่ได้
+
+### กิน / ดื่ม / กินยา
+- **วิธีใช้:** `Net.invokeServer("LifeConsume", itemId)` หรือ `LifeController:Consume(itemId)` ใช้ของ 1 ชิ้นตาม `ItemConfig.Effect` (Hunger / Thirst / HP)
+- **การ commit:** ลบของและเพิ่มค่าใน `DataService:Update` ครั้งเดียว
+- **กันใช้ซ้ำ:** ใช้ได้ห่างกันอย่างน้อย 1 วินาที (`Cooldown`)
+- **ไม่มีผล:** ถ้าอิ่มอยู่แล้ว หรือ HP เต็มตอนกินยา จะได้ `NoEffect` และ**ไม่เสียของ**
+- **`reason` ที่เป็นไปได้:** `Ok`, `InvalidRequest`, `UnknownItem`, `NotConsumable`, `Cooldown`, `NoCharacter`, `NoEffect`, `NotEnoughItems` และเหตุผลจาก DataService
+
+### สำหรับระบบอื่น (server)
+```lua
+LifeService:SetActivity(player, "Meditation") -- ระบบนั่งสมาธิ/ฝึกกาย/งาน/ต่อสู้/พักผ่อน บอกสถานะ; nil = กลับไปตรวจจากการเคลื่อนที่
+LifeService:TrySpendStamina(player, 15)        -- dash/parry/ฝึกกาย: false = ไม่พอ (ไม่หัก)
+LifeService:CanTrain(player)                   -- false เมื่อหิวหรือหิวน้ำหมด
+LifeService:TrainingEfficiency(player)         -- 1 / 0.5 / 0 ใช้คูณ EXP
+LifeService:GetNeeds(player) / GetStamina(player)
+LifeService.NeedsDepleted:Connect(function(player) end) -- หิว/หิวน้ำเพิ่งหมด → ยกเลิกสมาธิ/ฝึก
+```
+
+### สำหรับ HUD (คนที่ 5)
+- attribute บน `Player`: `Hunger`, `Thirst` (ทศนิยม 1 ตำแหน่ง), `Stamina`, `MaxStamina`, `Activity`
+
+## 14. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**
 - `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`
