@@ -70,6 +70,9 @@ Remotes.Functions = table.freeze({
 	BodyGetBreakthroughInfo = "C→S () -> info ข้อมูลการทะลวงขั้นกายา",
 	-- C→S: (confirm: boolean) -> (ok, reason, { Success, Chance, LostExp, Realm }?)
 	BodyBreakthrough = "C→S (confirm) -> (ok, reason, result) ทะลวงขั้นกายา",
+
+	-- [JobsService] C→S: () -> (ok, reason) ยกเลิกงานในเมือง (ไม่ได้เงิน) จุดงานใช้ ProximityPrompt
+	JobCancel = "C→S () -> (ok, reason) ยกเลิกงาน",
 })
 
 return table.freeze(Remotes)

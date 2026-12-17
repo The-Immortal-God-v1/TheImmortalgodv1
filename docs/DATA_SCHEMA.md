@@ -162,6 +162,7 @@ DataController.Changed:Connect(function(section, value) ... end)
 | `CultivationBreakthrough` | RemoteFunction | C→S | `(confirm) -> (ok, reason, { Success, Chance, LostExp, Realm }?)` | CultivationService |
 | `BodyGetBreakthroughInfo` | RemoteFunction | C→S | `() -> { CanAttempt, Reason, Chance, Realm }` | BodyService |
 | `BodyBreakthrough` | RemoteFunction | C→S | `(confirm) -> (ok, reason, { Success, Chance, LostExp, Realm }?)` | BodyService |
+| `JobCancel` | RemoteFunction | C→S | `() -> (ok, reason)` | JobsService |
 
 **ขั้นตอนเพิ่ม Remote ใหม่**
 1. เพิ่มชื่อและคำอธิบายใน `Net/Remotes.luau` ตั้งชื่อขึ้นต้นด้วยระบบของตัวเอง เช่น `ShopBuy`, `SectJoin`
@@ -643,7 +644,57 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
   - `BodyTrainResult` เป็นผลล่าสุด เช่น `"Ok:+3"`, `"Overtrained"`, `"Cooldown"`
 - **ชื่อขั้น:** `GameIds.realmLabel("Body", realm, stage)`
 
-## 16. การทดสอบ
+## 16. งานในเมือง เตียงพัก และหลังตาย (JobsService, RestService) — Issue #24
+
+**ไฟล์:** `Config/JobsConfig.luau`, `Services/JobsService.luau`, `Config/RestConfig.luau`, `Services/RestService.luau`
+**ตัวเลข:** [PROTOTYPE DEFAULT] ตาม Prompt หัวข้อ 7–8 ส่วนค่าที่ Prompt ไม่ได้ระบุ มีป้าย `[เสนอ]` ใน config
+
+### งานในเมือง (คนที่ 4 วาง Part แล้วติด tag server สร้าง ProximityPrompt ให้เอง)
+| งาน | ขั้นตอน (tag) | ค่าจ้าง |
+|---|---|---|
+| เด็กเสิร์ฟ | `Job_ServeOrder` รับออเดอร์ → `Job_ServeKitchen` รับจาน → `Job_ServeTable` เสิร์ฟ (**โต๊ะที่สุ่มมอบหมาย**) | 30 ตำลึงทอง |
+| เลี้ยงม้า | `Job_StableFeed` หยิบอาหาร → `Job_StableHorse` ดูแลม้า กดค้าง 3 วิ (**ม้าที่สุ่มมอบหมาย**) | 40 ตำลึงทอง |
+| แบกหามส่งของ | `Job_DeliveryPickup` แบกลัง (มีลังติดตัว เดินช้า 0.9) → `Job_DeliveryDrop` ส่ง (**ปลายทางที่สุ่มมอบหมาย**) | 75 ตำลึงทอง + Body EXP 5 |
+
+**กติกา**
+- **ทำทีละงาน:** ทำได้ทีละงาน และต้องทำตามลำดับขั้น ถ้าไม่ได้ได้ `AlreadyWorking` / `WrongStep`
+- **จุดที่ได้รับมอบหมาย:** ต้องไปจุดที่ระบบสุ่มให้เท่านั้น ถ้าผิดจุดได้ `WrongTarget`
+- **กันโกง:**
+  - **ระยะ:** ต้องยืนห่างจุดไม่เกิน 10 stud
+  - **กันวาร์ป:** เวลาระหว่างขั้นต้อง ≥ `ระยะทาง ÷ 32` วินาที ไม่งั้นได้ `TooFast`
+- **ทำครบ:**
+  - จ่ายเงินครั้งเดียวต่องาน (`CurrencyService:Add` พร้อม transactionId ของงานนั้น)
+  - เพิ่ม `Counters.JobsCompleted` และ `Counters.Jobs_<Kind>`
+  - งานแบกของให้ Body EXP ผ่าน `BodyService:GrantBodyExp`
+- **ไม่ได้อะไรเลยถ้า:** ยกเลิก (`JobCancel`), ตาย, ออกเกม, เกิน 180 วิ หรือมีสถานะอื่นมาแทน เช่น ต่อสู้
+- **สถานะ:** ระหว่างทำงานเป็น `Work` (หิว 2 / หิวน้ำ 3 ต่อนาที)
+- **สำหรับ UI:** attribute บน `Player`
+  - `JobKind`, `JobPay`
+  - `JobStepText` บอกว่าต้องทำอะไรต่อ
+  - `JobTarget` (Vector3) ตำแหน่งเป้าหมายสำหรับลูกศรนำทาง
+  - `JobResult` ผลล่าสุด เช่น `Started`, `Completed`, `Fail:TooFast`
+
+### เตียงพักโรงเตี๊ยม (tag `Inn_Bed`)
+- **ราคาและเวลา:** จ่าย **30 ตำลึงทอง** แล้วนอนพัก **15 วิ** (สถานะ `Rest`)
+- **ระหว่างนอน:**
+  - Stamina ฟื้น 20 ต่อวิ (ครบแล้วเต็ม)
+  - Overtraining หายเร็วขึ้น 4 เท่า
+  - ถ้านั่งสมาธิอยู่จะหยุดให้
+- **นอนครบ:** **HP เต็ม และหายบาดเจ็บ**
+- **เลิกพักกลางคัน:** ขยับห่างเกิน 4 stud, โดนดาเมจ หรือสถานะเปลี่ยน จะเลิกพักทันทีโดย**ไม่คืนเงิน**
+- **ใช้ไม่ได้เมื่อ:** กำลังทำงาน (`Working`) หรืออยู่ในการต่อสู้ (`InCombat`)
+- **สำหรับ UI:** `Resting`, `RestEndsAt`, `RestResult`
+
+### หลังตาย
+- **เกิดใหม่:** ที่ SpawnLocation ที่ติด tag **`VillageSpawn`** (หมู่บ้าน)
+- **บาดเจ็บ 90 วิ:** เก็บใน `Life.InjuryUntil` เข้าเกมใหม่ไม่หาย ยกเว้นตายในดวลที่ยินยอม
+- **ผลของบาดเจ็บ:** ทั้งหลังตายและหลังทะลวงขั้นล้มเหลว
+  - เดินช้าลงเหลือ 0.8 เท่า
+  - นั่งสมาธิ, ฝึกกาย และทะลวงขั้นไม่ได้
+  - หายได้เร็วขึ้นถ้านอนเตียงโรงเตี๊ยม
+- **ยังไม่มีในงานนี้:** ยารักษาบาดเจ็บ (รอระบบปรุงยา)
+
+## 17. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**
 - `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`
