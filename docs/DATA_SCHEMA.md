@@ -41,7 +41,7 @@ src/client/                      → StarterPlayerScripts.Client
 | `BodyCultivation` | `Realm`, `Stage`, `EXP` | number | 0, 0, 0 | สายกายา แยกจากปราณ |
 | `Life` | `Hunger`, `Thirst`, `InjuryUntil` | number | 100, 100, 0 | ค่าชีวิตที่ต้องเซฟ (HP/Qi/Stamina เป็นค่า runtime ไม่เซฟ) |
 | `Currency` | `GoldTael`, `SpiritStone`, `HighSpiritStone` | number (จำนวนเต็ม) | 100*, 0, 0 | เงิน 3 ระดับ |
-| `Sect` | `Id`, `Rank`, `Contribution`, `JoinedAt`, `LeftAt` | string, number… | "", 0, 0, 0, 0 | สำนัก (`""` = ไม่มี), ยศ 0–4 |
+| `Sect` | `Id`, `Rank`, `Contribution`, `JoinedAt`, `LeftAt`, `LastStipendAt`, `ContributionSinceStipend` | string, number… | "", 0, 0, 0, 0, 0, 0 | สำนัก (`""` = ไม่มี), ยศ 0–4, เวลารับเบี้ยเลี้ยงล่าสุด, Contribution ตั้งแต่รับรอบก่อน |
 | `Inventory` | `Slots`, `NextUid` | array, number | {}, 1 | กระเป๋า แต่ละช่อง `{ ItemId, Quantity, Uid?, Quality?, Durability? }` |
 | `Equipment` | `Weapon`, `Armor` | string | "", "" | Uid ของของที่ใส่อยู่ (`""` = ไม่ได้ใส่) |
 | `KnownTechniques` | `[techniqueId] = true` | map | {} | วิชา/สกิลที่เรียนแล้ว |
@@ -129,6 +129,11 @@ DataController.Changed:Connect(function(section, value) ... end)
 | `CurrencyExchange` | RemoteFunction | C→S | `(fromId, toId, fromAmount) -> (ok, reason, received)` | CurrencyService |
 | `ShopBuy` | RemoteFunction | C→S | `(shopId, itemId, quantity) -> (ok, reason)` | ShopService |
 | `BlackMarketUpgradeTalent` | RemoteFunction | C→S | `(talentId, fromTier) -> (ok, reason, newTier)` | ShopService |
+| `SectJoin` | RemoteFunction | C→S | `(factionId) -> (ok, reason, requirementText?)` | SectService |
+| `SectLeave` | RemoteFunction | C→S | `(confirm) -> (ok, reason)` | SectService |
+| `SectRequestPromotion` | RemoteFunction | C→S | `() -> (ok, reason, rank)` | SectService |
+| `SectClaimStipend` | RemoteFunction | C→S | `() -> (ok, reason, reward \| waitSeconds)` | SectService |
+| `SectDonate` | RemoteFunction | C→S | `(itemId, quantity) -> (ok, reason, gained)` | SectService |
 
 **ขั้นตอนเพิ่ม Remote ใหม่**
 1. เพิ่มชื่อและคำอธิบายใน `Net/Remotes.luau` ตั้งชื่อขึ้นต้นด้วยระบบของตัวเอง เช่น `ShopBuy`, `SectJoin`
@@ -332,7 +337,66 @@ ShopService:GetTalentUpgradeCost(currentTier) -- ราคาไปขั้น�
 - **คนที่ 4:** ติด tag `Shop_TownGeneral` ที่ NPC ร้านค้า และ `BlackMarket` ที่ NPC ตลาดมืด
 - **คนที่ 5:** อ่านรายการและราคาจาก `ShopConfig` / `ItemConfig` ได้ตรง ๆ ฝั่ง client แล้วเรียก Remote ด้านบน
 
-## 11. การทดสอบ
+## 11. ระบบสำนัก (SectService) — Issue #12
+
+**ไฟล์:** `Config/SectConfig.luau` (ค่าตั้ง), `Util/SectMath.luau` (กติกาแบบ pure ใช้ได้ทั้ง server และ UI) และ `Services/SectService.luau`
+
+### เกณฑ์เข้าสำนัก (ตาม Setting โลก ห้ามแก้)
+| Id | สำนัก | ทิศ | เกณฑ์ | คุณสมบัติที่ใช้ประเมินยศ | tag NPC |
+|---|---|---|---|---|---|
+| `ImmortalSword` | สำนักกระบี่อมตะ | เหนือ | รากวิญญาณ ≥ 1 | SpiritualRoot | `Sect_ImmortalSword` |
+| `DivineMedicine` | สำนักเทพโอสถ | ใต้ | รากวิญญาณ ≥ 2 **หรือ** รากวิญญาณ ≥ 1 + ร่างกาย ≥ 1 | SpiritualRoot | `Sect_DivineMedicine` |
+| `HeavenlyDemon` | สำนักมารสวรรค์ | ตะวันตก | สายเลือด ≥ 1 | Bloodline | `Sect_HeavenlyDemon` |
+| `MingDynasty` | ราชวงศ์หมิง | ตะวันออก | กระดูก ≥ 1 | Bone | `Sect_MingDynasty` |
+| `Buddhist` | สำนักพุทธ | ตะวันออกเฉียงเหนือ | ร่างกาย ≥ 1 | Physique | `Sect_Buddhist` |
+
+### การเข้าสำนัก
+- **ลำดับการตรวจ:** ตรวจเกณฑ์ก่อน ถ้าไม่ผ่านได้ `NotEligible` พร้อมข้อความเกณฑ์ของสำนักนั้น และ**ไม่เสียเงิน**
+- **ค่าสมัคร:** **1 หินวิญญาณ** หักเฉพาะตอนเข้าสำเร็จ ถ้าเงินไม่พอได้ `Insufficient`
+- **อยู่ได้ทีละ 1 สำนัก:** ถ้ามีสำนักอยู่แล้วได้ `AlreadyMember`
+- **ยศเริ่มต้น:** ทุกคนเริ่มที่ยศ 1 (ศิษย์สายนอก) และ Contribution 0
+
+### ยศศิษย์ (แบบ Prompt ตามที่ทีมตกลง)
+| ยศ | ชื่อ | ระดับคุณสมบัติของสำนัก | Contribution | เบี้ยเลี้ยง/ชั่วโมง |
+|---|---|---|---|---|
+| 1 | ศิษย์สายนอก | ≥ 1 | 0 | 500 ตำลึงทอง |
+| 2 | ศิษย์สายใน | ≥ 2 | 100 | 1 หินวิญญาณ |
+| 3 | ศิษย์หลัก | ≥ 3 | 500 | 3 หินวิญญาณ |
+| 4 | ศิษย์สืบทอด | ≥ 4 | 2,000 | 5 หินวิญญาณ |
+
+- **การเลื่อนยศ:** ผู้เล่นต้องกดขอเอง (`SectRequestPromotion`) และเลื่อนได้ครั้งละ 1 ขั้น ถ้าไม่ผ่านได้ `NeedTalent` / `NeedContribution` / `MaxRank` พร้อมยศเป้าหมาย
+- **กรณีเทพโอสถ:** ประเมินยศจากรากวิญญาณ คนที่เข้าด้วยรากวิญญาณระดับ 1 + ร่างกาย จึงอยู่ได้แค่ยศ 1 จนกว่าจะอัปรากวิญญาณ
+- **คำนวณล่วงหน้า:** UI ใช้ `SectMath.canPromote(sect, talent)` แสดงเงื่อนไขที่ยังขาดได้
+
+### Contribution
+- **บริจาคไอเทม:** `SectDonate` จะลบของออกจากกระเป๋าและเพิ่ม Contribution ในครั้งเดียว ตอนนี้รับ ข้าวสวย 2 / ปลาย่าง 4 / เนื้อย่าง 5 / โอสถรักษาขั้นต้น 8 ต่อชิ้น ของที่ไม่อยู่ในรายการได้ `NotAccepted`
+  - **คนที่ 2:** เพิ่มสมุนไพร/แร่ใน `SectConfig.DonationValue` ได้เลยเมื่อมีไอเทมเหล่านั้นแล้ว
+- **ระบบอื่นให้ Contribution:** `SectService:AddContribution(player, amount, transactionId?)` ได้เฉพาะคนที่มีสำนัก ถ้ายังไม่มีได้ `NotMember`
+
+### เบี้ยเลี้ยง
+- **รอบเวลา:** รับได้ทุก 3,600 วินาที นับฝั่ง server รอบแรกนับจากเวลาเข้าสำนัก ถ้ายังไม่ครบได้ `StipendNotReady` พร้อมวินาทีที่ต้องรอ
+- **กัน AFK:** ต้องได้ Contribution ใหม่อย่างน้อย 10 ตั้งแต่รอบก่อน ถ้าไม่ถึงได้ `NeedActivity`
+- **ป้องกันกดซ้ำ:** กดรับซ้ำทันทีได้ `StipendNotReady` จึงไม่ได้เงินซ้ำ
+
+### ออกจากสำนัก
+- **ต้องยืนยัน:** ส่ง `confirm = true` มาด้วย (UI ต้องเตือนก่อน) ถ้าไม่ส่งได้ `NeedConfirm`
+- **ผลของการออก:** ยศ, Contribution และเวลาเบี้ยเลี้ยงรีเซ็ตทั้งหมด แต่**วิชาที่เรียนแล้ว (`KnownTechniques`) ยังอยู่**
+- **เข้าสำนักใหม่:** ต้องรอ 24 ชั่วโมง (ใน Studio รอ 60 วินาที) ก่อนหน้านั้นได้ `RejoinCooldown`
+
+### พันธมิตรพุทธ–หมิง (ตั้งรับ ไม่รุก)
+- **ข้อมูล:** อยู่ใน `SectConfig.DefensiveAlliances`
+- **ฟังก์ชันเช็ก:** `SectMath.areDefensiveAllies(a, b)` หรือ `SectService:AreDefensiveAllies(a, b)` ให้คนที่ 3 ใช้ตอนทำ AI ยาม: ยามของสำนักหนึ่งช่วยป้องกันอีกสำนักได้**เฉพาะตอนถูกโจมตีในเขตของตัวเอง** ไม่ไล่ตามไปโจมตี และไม่เปิดให้ตีพวกเดียวกัน
+
+### Remote และ tag
+- **ทุก Remote ของสำนักต้องยืนใกล้ NPC สำนัก** (ห่างไม่เกิน 12 stud)
+  - `SectJoin` ใช้ NPC ของสำนักที่จะสมัคร
+  - ตัวอื่นใช้ NPC ของสำนักตัวเอง ถ้ายังไม่มีสำนักได้ `NotMember`
+- **คนที่ 4:** ติด tag `Sect_<FactionId>` ที่ NPC แต่ละสำนัก
+- **คนที่ 5:** อ่าน `SectConfig` / `SectMath` ฝั่ง client เพื่อแสดงเกณฑ์ ราคา ยศ และเวลาเบี้ยเลี้ยง แล้วเรียก Remote
+
+**`reason` ที่เป็นไปได้:** `Ok`, `InvalidRequest`, `UnknownFaction`, `AlreadyMember`, `NotEligible`, `RejoinCooldown`, `Insufficient`, `NotMember`, `NeedConfirm`, `MaxRank`, `NeedTalent`, `NeedContribution`, `StipendNotReady`, `NeedActivity`, `NotAccepted`, `InvalidQuantity`, `NotEnoughItems`, `Overflow`, `TooFar`, `NoCharacter` และเหตุผลจาก DataService
+
+## 12. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**
 - `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`

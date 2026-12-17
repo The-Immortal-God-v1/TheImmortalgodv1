@@ -55,6 +55,8 @@ function DefaultProfile.create(): Profile
 			Contribution = 0,
 			JoinedAt = 0,
 			LeftAt = 0,
+			LastStipendAt = 0,
+			ContributionSinceStipend = 0,
 		},
 		Inventory = {
 			Slots = {},
