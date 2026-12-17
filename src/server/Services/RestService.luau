@@ -79,6 +79,16 @@ function RestService.IsResting(_self: any, player: Player): boolean
 	return resting[player] ~= nil
 end
 
+-- หายบาดเจ็บทันที (ยาฟื้นฟู) คืน true ถ้าบาดเจ็บอยู่และหายแล้ว
+function RestService.ClearInjury(_self: any, player: Player): boolean
+	if injuryUntil(player) <= os.time() then
+		return false
+	end
+	setInjury(player, 0)
+	LifeService:SetSpeedModifier(player, "Injury", nil)
+	return true
+end
+
 -- เริ่มนอนพักที่เตียง คืน (สำเร็จ, เหตุผล)
 function RestService.StartInnRest(_self: any, player: Player, bed: BasePart): (boolean, string)
 	if not DataService:IsLoaded(player) then

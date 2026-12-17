@@ -90,7 +90,7 @@ function GatheringService.Gather(_self: any, player: Player, part: BasePart): (b
 		BodyService:GrantBodyExp(player, def.BodyExp, "gather:" .. def.Kind)
 	end
 	DataService:UpdateSection(player, "Counters", function(counters)
-		local key = if def.Kind == "Ore" then "OreMined" else "HerbsGathered"
+		local key = if def.Kind == "Ore" then "OreMined" elseif def.Kind == "Wood" then "WoodGathered" else "HerbsGathered"
 		counters[key] = (counters[key] or 0) + quantity
 		return true
 	end)

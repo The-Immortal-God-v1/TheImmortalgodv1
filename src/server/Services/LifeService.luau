@@ -310,6 +310,18 @@ function LifeService.CanTrain(self: any, player: Player): boolean
 	return LifeService.TrainingEfficiency(self, player) > 0
 end
 
+-- ผลพิเศษของยา (EXP ปราณ/กาย, โบนัสทะลวง, หายล้า/บาดเจ็บ) — AlchemyService ลงทะเบียนตอน Init
+-- Check: ยานี้มีผลกับผู้เล่นตอนนี้ไหม (ไม่มีผล = ไม่เสียยา) / Apply: ใช้ผลหลังลบยาออกจากกระเป๋าแล้ว
+export type SpecialEffectHandler = {
+	Check: (player: Player, effect: any) -> (boolean, string?),
+	Apply: (player: Player, effect: any) -> (),
+}
+local specialHandler: SpecialEffectHandler? = nil
+
+function LifeService.SetSpecialEffectHandler(_self: any, handler: SpecialEffectHandler)
+	specialHandler = handler
+end
+
 -- กิน/ดื่ม/กินยา 1 ชิ้นจากกระเป๋า คืน (สำเร็จ, เหตุผล)
 function LifeService.Consume(_self: any, player: Player, itemId: string): (boolean, string)
 	local state = states[player]
@@ -333,8 +345,12 @@ function LifeService.Consume(_self: any, player: Player, itemId: string): (boole
 	end
 
 	local newHunger, newThirst, heal, useful = LifeMath.consumeResult(effect, state.Hunger, state.Thirst, humanoid.MaxHealth - humanoid.Health)
-	if not useful then
-		return false, "NoEffect"
+	local special: boolean, specialReason: string? = false, nil
+	if specialHandler then
+		special, specialReason = specialHandler.Check(player, effect)
+	end
+	if not useful and not special then
+		return false, specialReason or "NoEffect"
 	end
 
 	local failReason = "Ok"
@@ -361,6 +377,9 @@ function LifeService.Consume(_self: any, player: Player, itemId: string): (boole
 		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + heal)
 	end
 	publish(player, state)
+	if special and specialHandler then
+		specialHandler.Apply(player, effect)
+	end
 	return true, "Ok"
 end
 

@@ -340,6 +340,33 @@ function BodyService.IsOvertrained(_self: any, player: Player): boolean
 	return state ~= nil and state.Overtrained
 end
 
+-- หายกล้ามเนื้อล้า (ยาฟื้นฟู) คืน true ถ้าล้าอยู่และหายแล้ว
+function BodyService.ClearOvertraining(_self: any, player: Player): boolean
+	local state = states[player]
+	if state == nil or overtrainedUntil(player) <= os.time() then
+		return false
+	end
+	setOvertrained(player, state, 0)
+	return true
+end
+
+-- Body EXP จากยา (ไม่ติดเพดานต่อนาที) คืน (สำเร็จ, เหตุผล, EXP ที่ได้)
+function BodyService.GrantPillExp(_self: any, player: Player, amount: number): (boolean, string, number)
+	local state = states[player]
+	if state == nil then
+		return false, "NotLoaded", 0
+	end
+	if type(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then
+		return false, "InvalidAmount", 0
+	end
+	local body = DataService:Get(player, "BodyCultivation")
+	if body and CultivationMath.isExpFull(body) then
+		return false, "ExpFull", 0
+	end
+	grantExp(player, state, amount)
+	return true, "Ok", amount
+end
+
 -- Body EXP จากระบบอื่น (มีเพดานต่อนาที) คืน EXP ที่ได้จริง
 function BodyService.GrantBodyExp(_self: any, player: Player, amount: number, _source: string?): number
 	local state = states[player]

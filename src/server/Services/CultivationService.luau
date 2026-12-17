@@ -6,6 +6,8 @@
 --   CultivationService:GetQi(player)                -- (ปัจจุบัน, สูงสุด)
 --   CultivationService:StopMeditating(player)       -- หยุดสมาธิจากระบบอื่น
 --   CultivationService:GetLocationMultiplier(player)
+--   CultivationService:GrantPillExp(player, 150)          -- ยาเพิ่ม EXP ปราณ (Issue #28)
+--   CultivationService:AddBreakthroughBonus(player, 15, 600) -- ยาทะลวงขั้น: +% โอกาสครั้งถัดไป
 -- HUD อ่าน attribute บน Player: QiRealm, QiStage, QiExp, QiExpRequired, Qi, MaxQi, Meditating, QiExpPerTick, InjuredUntil
 
 local CollectionService = game:GetService("CollectionService")
@@ -31,6 +33,8 @@ type State = {
 	LastAbsorb: number,
 	LastHealth: number,
 	HealthConnection: RBXScriptConnection?,
+	BreakthroughBonus: number, -- % ที่บวกเพิ่มในการทะลวงครั้งถัดไป (จากยา)
+	BreakthroughBonusUntil: number, -- os.clock()
 }
 
 export type BreakthroughInfo = {
@@ -106,6 +110,7 @@ local function publish(player: Player, state: State)
 	player:SetAttribute("Qi", math.floor(state.Qi))
 	player:SetAttribute("MaxQi", state.MaxQi)
 	player:SetAttribute("Meditating", state.Meditating)
+	player:SetAttribute("BreakthroughBonus", if os.clock() < state.BreakthroughBonusUntil then state.BreakthroughBonus else 0)
 	local life = DataService:Get(player, "Life")
 	player:SetAttribute("InjuredUntil", if life then life.InjuryUntil else 0)
 end
@@ -268,6 +273,56 @@ function CultivationService.AbsorbSpiritStone(_self: any, player: Player): (bool
 	return true, "Ok", amount
 end
 
+-- EXP ปราณเต็มขั้น 9 แล้ว (ต้องทะลวงก่อนจึงได้ EXP เพิ่ม)
+function CultivationService.IsExpFull(_self: any, player: Player): boolean
+	local qi = DataService:Get(player, "QiCultivation")
+	return qi ~= nil and CultivationMath.isExpFull(qi)
+end
+
+-- EXP ปราณจากยา คืน (สำเร็จ, เหตุผล, EXP ที่ได้)
+function CultivationService.GrantPillExp(self: any, player: Player, amount: number): (boolean, string, number)
+	local state = states[player]
+	if state == nil then
+		return false, "NotLoaded", 0
+	end
+	if type(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then
+		return false, "InvalidAmount", 0
+	end
+	if CultivationService.IsExpFull(self, player) then
+		return false, "ExpFull", 0
+	end
+	grantExp(player, state, amount)
+	publish(player, state)
+	return true, "Ok", amount
+end
+
+-- โบนัสโอกาสทะลวงขั้นครั้งถัดไป (ไม่ซ้อนกัน ใช้ค่าที่มากกว่า) หมดเมื่อทะลวงหรือครบเวลา
+function CultivationService.AddBreakthroughBonus(_self: any, player: Player, bonus: number, seconds: number): (boolean, string)
+	local state = states[player]
+	if state == nil then
+		return false, "NotLoaded"
+	end
+	if type(bonus) ~= "number" or bonus ~= bonus or bonus <= 0 or type(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 then
+		return false, "InvalidAmount"
+	end
+	local active = os.clock() < state.BreakthroughBonusUntil
+	if active and state.BreakthroughBonus >= bonus then
+		return false, "AlreadyActive"
+	end
+	state.BreakthroughBonus = bonus
+	state.BreakthroughBonusUntil = os.clock() + seconds
+	publish(player, state)
+	return true, "Ok"
+end
+
+function CultivationService.GetBreakthroughBonus(_self: any, player: Player): number
+	local state = states[player]
+	if state == nil or os.clock() >= state.BreakthroughBonusUntil then
+		return 0
+	end
+	return state.BreakthroughBonus
+end
+
 -- ข้อมูลการทะลวง (ให้ UI แสดงก่อนกดยืนยัน)
 function CultivationService.GetBreakthroughInfo(_self: any, player: Player): BreakthroughInfo
 	local qi = DataService:Get(player, "QiCultivation")
@@ -278,6 +333,10 @@ function CultivationService.GetBreakthroughInfo(_self: any, player: Player): Bre
 	local root = rootOf(player)
 	local location = if root then locationMultiplierAt(root.Position) else 1
 	local chance = CultivationMath.breakthroughChance(qi.Realm, talentTier(player), location)
+	local bonus = CultivationService.GetBreakthroughBonus(_self, player)
+	if bonus > 0 then
+		chance = math.min(CultivationConfig.BreakthroughMaxChance, chance + bonus)
+	end
 	if ok and root == nil then
 		ok, reason = false, "NoCharacter"
 	elseif ok and LifeService:GetActivity(player) == "Combat" then
@@ -319,6 +378,9 @@ function CultivationService.Breakthrough(self: any, player: Player, confirm: boo
 
 	local state = states[player]
 	if state then
+		-- โบนัสจากยาใช้ได้ครั้งเดียว
+		state.BreakthroughBonus = 0
+		state.BreakthroughBonusUntil = 0
 		if not success then
 			stop(player, state, true) -- บาดเจ็บ: หลุดสมาธิ
 		end
@@ -349,6 +411,8 @@ local function onProfileLoaded(player: Player)
 		LastAbsorb = 0,
 		LastHealth = 0,
 		HealthConnection = nil,
+		BreakthroughBonus = 0,
+		BreakthroughBonusUntil = 0,
 	}
 	states[player] = state
 	refreshMaxQi(player, state)
