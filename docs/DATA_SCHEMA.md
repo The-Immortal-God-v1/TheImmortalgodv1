@@ -156,6 +156,10 @@ DataController.Changed:Connect(function(section, value) ... end)
 | `SectDonate` | RemoteFunction | C→S | `(itemId, quantity) -> (ok, reason, gained)` | SectService |
 | `LifeSetSprint` | RemoteEvent | C→S | `(wantsSprint: boolean)` | LifeService |
 | `LifeConsume` | RemoteFunction | C→S | `(itemId) -> (ok, reason)` | LifeService |
+| `CultivationSetMeditating` | RemoteFunction | C→S | `(on) -> (ok, reason)` | CultivationService |
+| `CultivationAbsorbStone` | RemoteFunction | C→S | `() -> (ok, reason, exp)` | CultivationService |
+| `CultivationGetBreakthroughInfo` | RemoteFunction | C→S | `() -> { CanAttempt, Reason, Chance, Realm }` | CultivationService |
+| `CultivationBreakthrough` | RemoteFunction | C→S | `(confirm) -> (ok, reason, { Success, Chance, LostExp, Realm }?)` | CultivationService |
 
 **ขั้นตอนเพิ่ม Remote ใหม่**
 1. เพิ่มชื่อและคำอธิบายใน `Net/Remotes.luau` ตั้งชื่อขึ้นต้นด้วยระบบของตัวเอง เช่น `ShopBuy`, `SectJoin`
@@ -527,7 +531,69 @@ LifeService.NeedsDepleted:Connect(function(player) end) -- หิว/หิว�
 ### สำหรับ HUD (คนที่ 5)
 - attribute บน `Player`: `Hunger`, `Thirst` (ทศนิยม 1 ตำแหน่ง), `Stamina`, `MaxStamina`, `Activity`
 
-## 14. การทดสอบ
+## 14. สร้างตัวละคร ฝึกปราณ และทะลวงขั้น (CharacterService, CultivationService) — Issue #20
+
+**ไฟล์:** `Config/CharacterConfig.luau`, `Config/CultivationConfig.luau`, `Util/CultivationMath.luau` (pure ใช้กับสายกายาได้ด้วย), `Services/CharacterService.luau`, `Services/CultivationService.luau`, `client/Controllers/CultivationController.luau`
+
+### สุ่มคุณสมบัติตั้งต้น (ทีมตกลงแล้ว)
+- **เมื่อไหร่:** สุ่มครั้งเดียวฝั่ง server ตอนเข้าเกมครั้งแรก (`CharacterCreated = false`) แล้วบันทึกใน `Update` ครั้งเดียวกัน จึง**สุ่มซ้ำไม่ได้**
+- **ทั้ง 4 สายสุ่มแยกกัน ไม่มีการันตี:**
+
+| ระดับ | 0 | 1 | 2 | 3 | 4 (อมตะ) |
+|---|---|---|---|---|---|
+| โอกาส | 60% | 30% | 7.9% | 2% | 0.1% |
+
+- **ไม่มีคุณสมบัติเลย:** ประมาณ 13% ต้องไปซื้อที่ตลาดมืด
+- **Signal:** `CharacterService.CharacterCreated(player, talent)`
+
+### นั่งสมาธิ (กด R)
+- **เริ่มได้เมื่อ:** มีชีวิต, ยืนนิ่ง, ไม่อยู่ในการต่อสู้, ไม่บาดเจ็บ และหิว/หิวน้ำยังไม่หมด
+  - ถ้าไม่ได้: `NoCharacter` / `Moving` / `InCombat` / `Injured` / `TooHungry`
+- **EXP:** ได้ทุก 10 วินาที = `10 × ตัวคูณรากวิญญาณ × ตัวคูณสถานที่ × ประสิทธิภาพจากความหิว`
+  - **ตัวคูณรากวิญญาณ:** ระดับ 0/1/2/3/4 = 0.5/1/1.5/2/3
+  - **ตัวคูณสถานที่:** ค่าสูงสุดจากเขตที่ยืนอยู่
+    - Part ที่ติด tag **`CultivationSpot`** ใช้ attribute `Multiplier` (1–4) เช่น ธรรมชาติ 1.2, ลานสำนัก 1.5, ถ้ำ 2, เส้นชีพจรวิญญาณ 3
+    - เขต **`ForbiddenLand`** = 4
+    - ที่อื่น = 1
+- **หลุดสมาธิเมื่อ:** ขยับ, โดนดาเมจ, หิว/หิวน้ำหมด, ตาย หรือระบบอื่นเปลี่ยนสถานะ (เช่น `Combat`)
+- **สถานะ:** ระหว่างนั่งสมาธิตั้ง `LifeService:SetActivity("Meditation")` ให้เอง
+
+### ขั้นพลังสายปราณ
+- **มนุษย์ธรรมดา:** EXP ครบ 50 เข้า **ก่อปราณ ขั้น 1** แล้ว EXP เริ่มใหม่ที่ 0
+- **ขั้น 1–8:** ขึ้นเองเมื่อ EXP ครบ EXP ที่เกินยกไปขั้นถัดไป
+- **ขั้น 9:** EXP ตันที่ค่าที่ต้องใช้ แล้วต้องทะลวงขั้น ขอบเขต 9 ขั้น 9 (เทพอมตะ) คือสุดทาง
+- **EXP ที่ต้องใช้:** `floor(100 × 2^(Realm-1) × (1 + 0.25 × (Stage-1)))` เช่น ก่อปราณ ขั้น 1 = 100, ขั้น 9 = 300, รวมปราณ ขั้น 1 = 200
+- **Signal:** `CultivationService.Advanced(player, realm, stage)`
+
+### ปราณสำหรับต่อสู้ (Qi)
+- **แยกจาก EXP:** มีค่าสูงสุด `15 × ดัชนีปราณ` (มนุษย์ = 0 ใช้สกิลปราณไม่ได้) เข้าเกมได้เต็ม
+- **การฟื้น:** นั่งสมาธิฟื้น 20% ของค่าสูงสุดต่อรอบ
+- **คนที่ 3:** ใช้ `CultivationService:TrySpendQi(player, cost)` ถ้าไม่พอได้ `false` และไม่หัก
+
+### ดูดซับหินวิญญาณ
+- **ทำได้เมื่อ:** นั่งสมาธิอยู่
+- **ผล:** ใช้ 1 หินวิญญาณ ได้ EXP ทันที `200 × ตัวคูณรากวิญญาณ`
+- **ข้อจำกัด:** ห่างกันอย่างน้อย 5 วิ ถ้า EXP ตันที่ขั้น 9 จะได้ `ExpFull` และไม่เสียหิน
+
+### ทะลวงขั้น
+- **เงื่อนไข:** ขั้น 9 EXP เต็ม, ไม่อยู่ในการต่อสู้, ไม่บาดเจ็บ และต้องส่ง `confirm = true` (UI ต้องแสดงโอกาสและคำเตือนก่อน)
+- **โอกาสสำเร็จ:** โอกาสพื้นฐานตามขอบเขต 1–8 = 90/80/70/60/50/40/30/20%
+  - **+5% ต่อระดับ**รากวิญญาณที่เกินระดับ 1
+  - **ตัวคูณสถานที่** ≥ 1.5 ได้ +5%, ≥ 3 ได้ +10%
+  - **ขอบเขตโอกาส:** ไม่ต่ำกว่า 5% และไม่เกิน 100%
+- **สำเร็จ:** ขึ้นขอบเขตถัดไป ขั้น 1 EXP 0
+- **ล้มเหลว:**
+  - เสีย EXP 10% (ขอบเขต 1–3) / 20% (4–6) / 30% (7–8)
+  - บาดเจ็บ 120 วิ (`Life.InjuryUntil`) ระหว่างนี้นั่งสมาธิและทะลวงไม่ได้
+  - **ขอบเขตใหญ่ไม่ตกลง**
+- **ยังไม่มีในงานนี้:** ยาช่วยทะลวง (รอระบบปรุงยา) และทดสอบสายฟ้าในขั้นสูง (ต้องใช้ระบบต่อสู้/VFX)
+
+### สำหรับ HUD (คนที่ 5)
+- attribute บน `Player`: `QiRealm`, `QiStage`, `QiExp`, `QiExpRequired`, `Qi`, `MaxQi`, `Meditating`, `QiExpPerTick`, `InjuredUntil`
+- **ชื่อขั้น:** ใช้ `GameIds.realmLabel("Qi", realm, stage)`
+- **เรียกจากปุ่ม/มือถือ:** `CultivationController:ToggleMeditating()`, `:AbsorbSpiritStone()`, `:GetBreakthroughInfo()`, `:Breakthrough()`
+
+## 15. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**
 - `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`
