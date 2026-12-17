@@ -73,6 +73,12 @@ Remotes.Functions = table.freeze({
 
 	-- [JobsService] C→S: () -> (ok, reason) ยกเลิกงานในเมือง (ไม่ได้เงิน) จุดงานใช้ ProximityPrompt
 	JobCancel = "C→S () -> (ok, reason) ยกเลิกงาน",
+
+	-- [FishingService] C→S: () -> (caught, reason, itemId?) ดึงเบ็ด (ปุ่มบน UI/มือถือ; กด prompt ซ้ำก็ได้)
+	FishingReel = "C→S () -> (caught, reason, itemId?) ดึงเบ็ด",
+
+	-- [CookingService] C→S: (recipeId) -> (ok, reason) ทำอาหารสูตรที่เลือก (ต้องยืนใกล้เตา)
+	CookingCook = "C→S (recipeId) -> (ok, reason) ทำอาหาร",
 })
 
 return table.freeze(Remotes)
