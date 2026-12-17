@@ -165,6 +165,12 @@ DataController.Changed:Connect(function(section, value) ... end)
 | `JobCancel` | RemoteFunction | C→S | `() -> (ok, reason)` | JobsService |
 | `FishingReel` | RemoteFunction | C→S | `() -> (caught, reason, itemId?)` | FishingService |
 | `CookingCook` | RemoteFunction | C→S | `(recipeId) -> (ok, reason)` | CookingService |
+| `AlchemyStart` | RemoteFunction | C→S | `(recipeId) -> (ok, reason)` | AlchemyService |
+| `AlchemyAdjust` | RemoteFunction | C→S | `("Stoke" \| "Cool") -> (ok, reason)` | AlchemyService |
+| `AlchemyCancel` | RemoteFunction | C→S | `() -> (ok, reason)` | AlchemyService |
+| `AlchemyClaim` | RemoteFunction | C→S | `() -> (ok, reason)` | AlchemyService |
+| `RecipeLearn` | RemoteFunction | C→S | `(itemId) -> (ok, reason, recipeKey?)` | AlchemyService |
+| `ForgingSelect` | RemoteFunction | C→S | `(blueprintId) -> (ok, reason)` | ForgingService |
 
 **ขั้นตอนเพิ่ม Remote ใหม่**
 1. เพิ่มชื่อและคำอธิบายใน `Net/Remotes.luau` ตั้งชื่อขึ้นต้นด้วยระบบของตัวเอง เช่น `ShopBuy`, `SectJoin`
@@ -757,7 +763,92 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
 - **ความชำนาญ (Mastery):** อยู่ใน Issue ปรุงยา/ตีเหล็ก
 - **ล่าสัตว์ (เนื้อดิบ):** รอระบบต่อสู้
 
-## 18. การทดสอบ
+## 18. ปรุงยา ตีเหล็ก และความชำนาญ (Mastery) — Issue #28
+
+**ไฟล์:**
+- Config: `MasteryConfig`, `AlchemyConfig`, `ForgingConfig`
+- Util: `MasteryMath`, `AlchemyMath`
+- Services: `MasteryService`, `AlchemyService`, `ForgingService`
+- แก้เพิ่ม: `ItemConfig`, `GatheringConfig` (ฟืน), `GatheringService` (ตัวนับฟืน), `LifeService` (ผลยาพิเศษ), `CultivationService`, `BodyService`, `RestService`
+
+**ตัวเลข:** [PROTOTYPE DEFAULT] ตาม Prompt หัวข้อ 12 ส่วนสูตร ผลยา เวลา และโอกาส เป็นค่า `[เสนอ]` ใน config
+
+### ความชำนาญ (MasteryService ที่เดียว)
+- **12 สาย:** Sword, Spear, Fist, QiControl, BodyTraining, Alchemy, Blacksmithing, Herbalism, Mining, Fishing, Cooking, Hunting
+- **เลเวล:** 1–100, `RequiredEXP(level) = floor(50 × level^1.5)`
+- **ตัวคูณ:** 1.0 ที่เลเวล 1 ถึง **1.5** ที่เลเวล 100 (`MasteryService:GetMultiplier`)
+- **ข้อมูล:** section `Mastery[id] = { Level, EXP }` (ยังไม่มี = เลเวล 1) และ attribute `Mastery_<Id>` = เลเวล
+- **ได้ EXP อัตโนมัติจากกิจกรรมที่สำเร็จ** (ฟัง Signal ของระบบเดิม):
+
+| กิจกรรม | สาย | EXP |
+|---|---|---|
+| เก็บสมุนไพร | Herbalism | 6 |
+| ขุดแร่ | Mining | 6 |
+| ได้ปลา | Fishing | 10 |
+| ทำอาหาร | Cooking | 8 |
+| ใช้จุดฝึกกายสำเร็จ | BodyTraining | 2 |
+| ขึ้นขั้นปราณ | QiControl | 20 |
+| ปรุงยาสำเร็จ | Alchemy | 25 |
+| ตีอาวุธสำเร็จ | Blacksmithing | 30 |
+
+- **คนที่ 3:** Sword/Spear/Fist/Hunting ให้เรียก `MasteryService:AddExp(player, "Sword", amount, transactionId?)` จากระบบต่อสู้ แล้วใช้ `GetMultiplier` คูณดาเมจ (`MasteryMultiplier` ในสูตรดาเมจของ Prompt)
+
+### ปรุงยา (Part ติด tag `Alchemy_Furnace`)
+| สูตร | วัตถุดิบ | ช่วงไฟ | ได้ | รู้ตั้งแต่เริ่ม |
+|---|---|---|---|---|
+| `BasicHealingPill` | หญ้าวิญญาณ 2, โสมแดง 1 | 40–65 | โอสถรักษาขั้นต้น (HP +50) | ✅ |
+| `QiGatheringPill` | หญ้าวิญญาณ 3, บัวหยก 1 | 45–65 | โอสถรวมปราณ (EXP ปราณ +150) | ✅ |
+| `BodyRefiningPill` | โสมแดง 3, แร่เหล็ก 1 | 50–70 | โอสถหลอมกายา (Body EXP +120) | ✅ |
+| `RecoveryPill` | หญ้าวิญญาณ 2, โสมแดง 2 | 40–60 | โอสถฟื้นฟู (หายล้า + หายบาดเจ็บ) | ✅ |
+| `BreakthroughPill` | บัวหยก 2, กล้วยไม้จันทรา 1, เห็ดหลินจือโลหิต 1 | 55–70 | โอสถทะลวงขั้น (+15% โอกาสทะลวงปราณครั้งถัดไป ภายใน 10 นาที) | ❌ เรียนจาก `Recipe_BreakthroughPill` |
+
+- **เริ่มปรุง:** กด **"ปรุงยา / เติมไฟ"** ที่เตา (สูตรแรกที่รู้และมีวัตถุดิบ) หรือ Remote `AlchemyStart(recipeId)` เพื่อเลือกสูตร
+  - **ล็อกวัตถุดิบทันที:** เอาออกจากกระเป๋าตอนเริ่ม และต้องมีที่ว่างพอสำหรับยาที่อาจได้ ไม่งั้นได้ `InventoryFull` และวัตถุดิบไม่หาย
+  - **1 คน 1 session, 1 เตาใช้ได้ทีละคน** (`AlreadyBrewing`, `FurnaceBusy`)
+- **มินิเกมคุมไฟ (เวลาและไฟคำนวณฝั่ง server ทุก 0.25 วิ):**
+  - ไฟเริ่ม 30, ลดเอง 4/วิ, แกว่งสุ่ม ±6/วิ
+  - **เติมไฟ** = กด prompt ที่เตาซ้ำ หรือ `AlchemyAdjust("Stoke")` (+10) / **ลดไฟ** = `AlchemyAdjust("Cool")` (−10) กดถี่สุด 0.2 วิ
+  - ต้องคุมไฟให้อยู่ในช่วงของสูตรรวม **6 วิ** ภายใน **12 วิ** (หารด้วยตัวคูณ Alchemy mastery)
+- **ผล:**
+  - **สำเร็จ:** ได้ยา, Alchemy EXP 25, `Counters.PillsBrewed`
+  - **`Unstable`:** คุมไฟได้ไม่ถึงเวลา / **`Burnt`:** ไฟถึง 100 (ยาไหม้ทันที) — วัตถุดิบหายทั้งคู่ (`Counters.AlchemyFailed`)
+  - **ยกเลิก (`AlchemyCancel`) / เดินห่างเตาเกิน 12 stud / ตาย / ออกจากเกม:** ล้มเหลว (`Cancelled`) วัตถุดิบหาย
+  - **สำเร็จแต่กระเป๋าเต็ม:** ยาค้างที่เตา (`AlchemyUnclaimed`) กด prompt หรือ `AlchemyClaim` เพื่อรับ (หายถ้าออกจากเกม)
+- **Passive สำนักเทพโอสถ (ALCHEMIST_SPIRIT):** ศิษย์สำนักใช้เวลาคุมไฟ ×0.8, โอกาส 25% ได้ยาเพิ่ม 1 เม็ด, ยาเพิ่ม EXP แรงขึ้น ×1.2 และได้ Contribution 5 ต่อการปรุงสำเร็จ
+- **สำหรับ UI:** `AlchemyRecipe`, `AlchemyHeat`, `AlchemyHeatMin`, `AlchemyHeatMax`, `AlchemyProgress`, `AlchemyRequired`, `AlchemyTimeLeft`, `AlchemyResult` (เช่น `"Ok:QiGatheringPill:1"`, `"Fail:Burnt"`), `AlchemyUnclaimed`
+
+### ใช้ยา (ผ่าน `LifeConsume` เดิม)
+- `AlchemyService` ลงทะเบียนผลพิเศษกับ `LifeService:SetSpecialEffectHandler`
+- **ยาที่ไม่มีผลตอนนี้ไม่เสียยา:** EXP เต็มขั้น 9 ได้ `ExpFull`, มีโบนัสทะลวงอยู่แล้วได้ `AlreadyActive`, ไม่ล้าและไม่บาดเจ็บได้ `NoEffect`
+- **API ใหม่ที่ยาใช้:** `CultivationService:GrantPillExp`, `CultivationService:AddBreakthroughBonus`, `BodyService:GrantPillExp` (ไม่ติดเพดานต่อนาที), `BodyService:ClearOvertraining`, `RestService:ClearInjury`
+- **โบนัสทะลวง:** ใช้ได้ครั้งเดียว หมดเมื่อทะลวง (สำเร็จหรือล้มเหลว) หรือครบเวลา ไม่เซฟข้ามการออกจากเกม; HUD อ่าน `BreakthroughBonus`
+
+### ตีเหล็ก (Part ติด tag `Forge_Anvil`)
+| แปลน | วัตถุดิบ | ได้ | รู้ตั้งแต่เริ่ม |
+|---|---|---|---|
+| `IronSword` | แร่เหล็ก 5, ฟืน 2 | กระบี่เหล็ก (โจมตี 5) | ✅ |
+| `IronSpear` | แร่เหล็ก 4, หยกวิญญาณ 1, ฟืน 2 | ทวนเหล็ก (โจมตี 7) | ❌ เรียนจาก `Blueprint_IronSpear` |
+
+- **ตีแบบจับเวลา:** กดค้าง **"ตีอาวุธ" 5 วิ** — server จับเวลาเองจาก `PromptButtonHoldBegan` ถึงตอนปล่อย/สำเร็จ ถ้าสั้นกว่า 4.7 วิได้ `TooFast`
+- **เลือกแปลน:** Remote `ForgingSelect(blueprintId)` (ไม่เลือก = แปลนแรกที่รู้และมีวัตถุดิบ)
+- **ใช้วัตถุดิบ:** ลบแร่/ฟืน + เพิ่มอาวุธใน `Update` เดียว ขาดได้ `Missing:<itemId>:<จำนวน>` กระเป๋าเต็มไม่เสียวัตถุดิบ
+- **คุณภาพ (`Slot.Quality`):** 1 = ธรรมดา ×1.0, 2 = ดี ×1.15, 3 = ยอดเยี่ยม ×1.3
+  - โอกาสตามเลเวล Blacksmithing: "ดี" 10% → 45%, "ยอดเยี่ยม" 1% → 20%
+  - **คนที่ 3:** คูณ `Equip.PhysicalAtk` ด้วย `ForgingConfig.Qualities[Quality].StatMultiplier`
+- **ไม่มีระบบความทนทาน (Durability) ใน prototype:** ไม่แสดงหลอดความทนทานปลอม
+- **ตัวนับ:** `Counters.ItemsForged` / **สำหรับ UI:** `ForgeSelected`, `ForgeResult` (เช่น `"Ok:IronSword:2"`)
+
+### เรียนสูตร/แปลน
+- ไอเทมที่มี `Teaches` (`Recipe_BreakthroughPill`, `Blueprint_IronSpear`) ใช้ผ่าน Remote `RecipeLearn(itemId)`
+- **ผล:** ลบไอเทม 1 ชิ้น และตั้ง `LearnedRecipes["Alchemy:BreakthroughPill"]` / `["Forge:IronSpear"]` = true
+- **รู้อยู่แล้ว:** ได้ `AlreadyKnown` และไม่เสียไอเทม
+- **ที่มาของตำรา/แปลน:** หีบสมบัติ (Issue ถัดไป)
+
+### ฟืน
+- Part ติด tag `Gather_Firewood` ได้ฟืน 1–3 ท่อน เกิดใหม่ 40 วิ และได้ Body EXP 1
+- **ตัวนับ:** `Counters.WoodGathered`
+
+## 19. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**
 - `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`

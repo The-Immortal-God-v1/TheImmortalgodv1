@@ -79,6 +79,21 @@ Remotes.Functions = table.freeze({
 
 	-- [CookingService] C→S: (recipeId) -> (ok, reason) ทำอาหารสูตรที่เลือก (ต้องยืนใกล้เตา)
 	CookingCook = "C→S (recipeId) -> (ok, reason) ทำอาหาร",
+
+	-- [AlchemyService] ปรุงยาที่เตาหลอมโอสถ (มินิเกมคุมไฟ session ฝั่ง server)
+	-- C→S: (recipeId) -> (ok, reason) เริ่มปรุงที่เตาที่ใกล้ที่สุด (ล็อกวัตถุดิบทันที)
+	AlchemyStart = "C→S (recipeId) -> (ok, reason) เริ่มปรุงยา",
+	-- C→S: ("Stoke" | "Cool") -> (ok, reason) เติมไฟ / ลดไฟ
+	AlchemyAdjust = "C→S (direction) -> (ok, reason) เติม/ลดไฟ",
+	-- C→S: () -> (ok, reason) ยกเลิก (วัตถุดิบหาย)
+	AlchemyCancel = "C→S () -> (ok, reason) ยกเลิกการปรุง",
+	-- C→S: () -> (ok, reason) รับยาที่ค้างที่เตา (กระเป๋าเต็มตอนปรุงเสร็จ)
+	AlchemyClaim = "C→S () -> (ok, reason) รับยาที่ค้าง",
+	-- C→S: (itemId) -> (ok, reason, recipeKey?) ใช้ตำรา/แปลนเพื่อเรียนสูตร
+	RecipeLearn = "C→S (itemId) -> (ok, reason, recipeKey?) เรียนสูตรจากตำรา/แปลน",
+
+	-- [ForgingService] C→S: (blueprintId) -> (ok, reason) เลือกแปลนที่จะตี (ตีจริงด้วยการกดค้างที่เตา)
+	ForgingSelect = "C→S (blueprintId) -> (ok, reason) เลือกแปลนตีเหล็ก",
 })
 
 return table.freeze(Remotes)

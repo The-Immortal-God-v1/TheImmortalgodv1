@@ -11,6 +11,13 @@ export type ItemEffect = {
 	Hunger: number?, -- เพิ่มค่าความหิว
 	Thirst: number?, -- เพิ่มค่าความหิวน้ำ
 	HP: number?, -- ฟื้นพลังชีวิต
+	-- ผลพิเศษของยา (Issue #28) — ใช้ผ่าน LifeConsume เหมือนเดิม
+	QiExp: number?, -- เพิ่ม EXP ปราณ
+	BodyExp: number?, -- เพิ่ม Body EXP
+	BreakthroughBonus: number?, -- เพิ่มโอกาสทะลวงขั้นปราณ (หน่วย %) ครั้งถัดไป
+	BreakthroughBonusSeconds: number?, -- โบนัสทะลวงมีผลกี่วินาที
+	ClearOvertraining: boolean?, -- หายกล้ามเนื้อล้า
+	ClearInjury: boolean?, -- หายบาดเจ็บ
 }
 
 export type ItemDef = {
@@ -23,6 +30,8 @@ export type ItemDef = {
 	Rarity: number, -- 1 = ธรรมดา
 	Effect: ItemEffect?,
 	Equip: { Slot: "Weapon" | "Armor", PhysicalAtk: number? }?,
+	-- ไอเทมสูตร/แปลน: ใช้แล้วเรียนสูตรนี้ (คีย์ใน LearnedRecipes เช่น "Alchemy:BreakthroughPill")
+	Teaches: string?,
 }
 
 local function item(def: ItemDef): ItemDef
@@ -199,6 +208,86 @@ ItemConfig.Items = table.freeze({
 		Unique = false,
 		SellPrice = 80,
 		Rarity = 2,
+	}),
+	-- ---------------------------------------------------------------- ยา อาวุธ สูตร (Issue #28) ค่าผลยา = [เสนอ]
+	QiGatheringPill = item({
+		Id = "QiGatheringPill",
+		DisplayName = "โอสถรวมปราณ",
+		Type = "Pill",
+		StackLimit = 10,
+		Unique = false,
+		SellPrice = 40,
+		Rarity = 1,
+		Effect = { QiExp = 150 },
+	}),
+	BodyRefiningPill = item({
+		Id = "BodyRefiningPill",
+		DisplayName = "โอสถหลอมกายา",
+		Type = "Pill",
+		StackLimit = 10,
+		Unique = false,
+		SellPrice = 40,
+		Rarity = 1,
+		Effect = { BodyExp = 120 },
+	}),
+	BreakthroughPill = item({
+		Id = "BreakthroughPill",
+		DisplayName = "โอสถทะลวงขั้น",
+		Type = "Pill",
+		StackLimit = 5,
+		Unique = false,
+		SellPrice = 150,
+		Rarity = 2,
+		Effect = { BreakthroughBonus = 15, BreakthroughBonusSeconds = 600 },
+	}),
+	RecoveryPill = item({
+		Id = "RecoveryPill",
+		DisplayName = "โอสถฟื้นฟู",
+		Type = "Pill",
+		StackLimit = 10,
+		Unique = false,
+		SellPrice = 50,
+		Rarity = 1,
+		Effect = { ClearOvertraining = true, ClearInjury = true },
+	}),
+	IronSpear = item({
+		Id = "IronSpear",
+		DisplayName = "ทวนเหล็ก",
+		Type = "Weapon",
+		StackLimit = 1,
+		Unique = true,
+		SellPrice = 120,
+		Rarity = 1,
+		Equip = { Slot = "Weapon", PhysicalAtk = 7 },
+	}),
+	Firewood = item({
+		Id = "Firewood",
+		DisplayName = "ฟืน",
+		Type = "Material",
+		StackLimit = 50,
+		Unique = false,
+		SellPrice = 2,
+		Rarity = 1,
+	}),
+	Recipe_BreakthroughPill = item({
+		Id = "Recipe_BreakthroughPill",
+		DisplayName = "ตำราปรุงโอสถทะลวงขั้น",
+		Type = "Blueprint",
+		StackLimit = 1,
+		Unique = false,
+		SellPrice = 100,
+		Rarity = 2,
+		Teaches = "Alchemy:BreakthroughPill",
+	}),
+	Blueprint_IronSpear = item({
+		Id = "Blueprint_IronSpear",
+		DisplayName = "แปลนทวนเหล็ก",
+		Type = "Blueprint",
+		StackLimit = 1,
+		Unique = false,
+		SellPrice = 100,
+		Rarity = 2,
+		Teaches = "Forge:IronSpear",
 	}),
 	RawMeat = item({
 		Id = "RawMeat",

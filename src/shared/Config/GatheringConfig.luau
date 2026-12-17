@@ -8,7 +8,7 @@
 export type NodeDef = {
 	Tag: string,
 	ItemId: string,
-	Kind: "Herb" | "Ore",
+	Kind: "Herb" | "Ore" | "Wood",
 	ActionText: string,
 	MinQuantity: number,
 	MaxQuantity: number,
@@ -33,6 +33,8 @@ GatheringConfig.Nodes = table.freeze({
 	node({ Tag = "Gather_IronOre", ItemId = "IronOre", Kind = "Ore", ActionText = "ขุดแร่เหล็ก", MinQuantity = 1, MaxQuantity = 3, HoldSeconds = 2.5, RespawnSeconds = 60, BodyExp = 2 }),
 	node({ Tag = "Gather_SpiritJade", ItemId = "SpiritJade", Kind = "Ore", ActionText = "ขุดหยกวิญญาณ", MinQuantity = 1, MaxQuantity = 2, HoldSeconds = 3, RespawnSeconds = 150, BodyExp = 2 }),
 	node({ Tag = "Gather_StarIron", ItemId = "StarIron", Kind = "Ore", ActionText = "ขุดเหล็กดารา", MinQuantity = 1, MaxQuantity = 1, HoldSeconds = 4, RespawnSeconds = 360, BodyExp = 2 }),
+	-- ฟืน = เชื้อเพลิงตีเหล็ก (Issue #28) วางในป่าเขตปลอดภัยได้
+	node({ Tag = "Gather_Firewood", ItemId = "Firewood", Kind = "Wood", ActionText = "ตัดฟืน", MinQuantity = 1, MaxQuantity = 3, HoldSeconds = 2, RespawnSeconds = 40, BodyExp = 1 }),
 })
 
 -- ต้องยืนห่างจุดเก็บ/บ่อปลา/เตาไม่เกินกี่ stud
