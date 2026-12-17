@@ -70,4 +70,54 @@ GameIds.MaxSectRank = 4
 -- จำนวนช่องสกิลที่ติดตั้งได้
 GameIds.SkillSlotCount = 4
 
+-- ขอบเขตการฝึกตน (ทีมตกลงแล้ว Issue #16)
+-- Realm 0 = มนุษย์ธรรมดา, Realm 1–9 มีขั้นย่อย (Stage) 1–9 ทะลวงขั้นใหญ่ที่ขั้น 9
+-- สายกายาเรียงตาม Setting โลก แทรก 4 ขั้นตาม Prompt / สายปราณขั้นสุดท้าย = เทพอมตะ (ตามชื่อเกม)
+GameIds.MaxRealm = 9
+GameIds.StagesPerRealm = 9
+GameIds.MortalRealmName = "มนุษย์ธรรมดา"
+
+-- ชื่อขอบเขตสายปราณ [Realm 1..9]
+GameIds.QiRealmNames = table.freeze({
+	"ก่อปราณ",
+	"รวมปราณ",
+	"สร้างรากฐาน",
+	"แก่นทองคำ",
+	"วิญญาณแรกกำเนิด",
+	"แปรเทพ",
+	"หลอมสุญญตา",
+	"มหายาน",
+	"เทพอมตะ",
+})
+
+-- ชื่อขอบเขตสายกายา [Realm 1..9]
+GameIds.BodyRealmNames = table.freeze({
+	"หลอมเนื้อ",
+	"หลอมกระดูก",
+	"หลอมโลหิต",
+	"กายาเหล็ก",
+	"กายาหยก",
+	"กายาทองคำ",
+	"กายาจักรพรรดิ",
+	"กายาเทวะ",
+	"กายาอมตะ",
+})
+
+-- ชื่อขอบเขต: track = "Qi" หรือ "Body", realm 0..9 (นอกช่วงคืน "?")
+function GameIds.realmName(track: "Qi" | "Body", realm: number): string
+	if realm == 0 then
+		return GameIds.MortalRealmName
+	end
+	local names: { string } = if track == "Qi" then GameIds.QiRealmNames else GameIds.BodyRealmNames
+	return names[realm] or "?"
+end
+
+-- ข้อความแสดงขั้น เช่น "รวมปราณ ขั้น 3" หรือ "มนุษย์ธรรมดา"
+function GameIds.realmLabel(track: "Qi" | "Body", realm: number, stage: number): string
+	if realm == 0 then
+		return GameIds.MortalRealmName
+	end
+	return ("%s ขั้น %d"):format(GameIds.realmName(track, realm), stage)
+end
+
 return table.freeze(GameIds)
