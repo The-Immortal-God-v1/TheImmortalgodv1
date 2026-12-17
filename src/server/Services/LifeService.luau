@@ -40,6 +40,7 @@ type State = {
 	LastCommit: number, -- os.clock()
 	Depleted: boolean,
 	QiRealm: number,
+	SpeedModifiers: { [string]: number }, -- ตัวคูณความเร็วจากระบบอื่น (เช่น Overtraining)
 }
 
 local VALID_ACTIVITIES: { [string]: boolean } = {
@@ -91,15 +92,25 @@ local function publish(player: Player, state: State)
 	player:SetAttribute("Activity", state.Activity)
 end
 
+-- ความเร็วเดิน = (วิ่งเร็ว/เดิน) × ตัวคูณทุกตัวจากระบบอื่น
+local function applySpeed(player: Player, state: State)
+	local humanoid = humanoidOf(player)
+	if humanoid == nil then
+		return
+	end
+	local speed = if state.Sprinting then LifeConfig.SprintSpeed else LifeConfig.WalkSpeed
+	for _, multiplier in state.SpeedModifiers do
+		speed *= multiplier
+	end
+	humanoid.WalkSpeed = speed
+end
+
 local function setSprinting(player: Player, state: State, sprinting: boolean)
 	if state.Sprinting == sprinting then
 		return
 	end
 	state.Sprinting = sprinting
-	local humanoid = humanoidOf(player)
-	if humanoid then
-		humanoid.WalkSpeed = if sprinting then LifeConfig.SprintSpeed else LifeConfig.WalkSpeed
-	end
+	applySpeed(player, state)
 end
 
 -- เซฟ Hunger/Thirst ปัจจุบันลงข้อมูลผู้เล่น (ไม่ yield)
@@ -143,6 +154,7 @@ local function onProfileLoaded(player: Player)
 		LastCommit = os.clock(),
 		Depleted = life.Hunger <= 0 or life.Thirst <= 0,
 		QiRealm = 0,
+		SpeedModifiers = {},
 	}
 	refreshFromProfile(player, state)
 	state.Stamina = state.MaxStamina
@@ -236,6 +248,22 @@ end
 function LifeService.GetActivity(_self: any, player: Player): Activity?
 	local state = states[player]
 	return if state then state.Activity else nil
+end
+
+-- ตั้งตัวคูณความเร็วเดินจากระบบอื่น (multiplier = nil เพื่อลบ) เช่น
+--   LifeService:SetSpeedModifier(player, "Overtraining", 0.6)
+-- ตัวคูณทุกตัวคูณกัน และใช้ทั้งตอนเดินและวิ่งเร็ว
+function LifeService.SetSpeedModifier(_self: any, player: Player, source: string, multiplier: number?)
+	local state = states[player]
+	if state == nil then
+		return
+	end
+	if multiplier ~= nil and (type(multiplier) ~= "number" or multiplier ~= multiplier or multiplier < 0) then
+		warn("[LifeService] SetSpeedModifier: ตัวคูณไม่ถูกต้อง " .. tostring(multiplier))
+		return
+	end
+	state.SpeedModifiers[source] = multiplier
+	applySpeed(player, state)
 end
 
 -- ใช้ Stamina ทันที คืน false (ไม่หัก) ถ้าไม่พอ
@@ -362,6 +390,7 @@ function LifeService.Start(self: any)
 				state.Sprinting = false
 				state.WantsSprint = false
 				state.Stamina = state.MaxStamina
+				task.defer(applySpeed, player, state) -- ตัวคูณความเร็วยังมีผลหลังเกิดใหม่
 			end
 		end)
 	end

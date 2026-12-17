@@ -64,6 +64,12 @@ Remotes.Functions = table.freeze({
 	CultivationGetBreakthroughInfo = "C→S () -> info ข้อมูลการทะลวงขั้น",
 	-- C→S: (confirm: boolean) -> (ok, reason, { Success, Chance, LostExp, Realm }?) ทะลวงขั้น
 	CultivationBreakthrough = "C→S (confirm) -> (ok, reason, result) ทะลวงขั้น",
+
+	-- [BodyService] ทะลวงขั้นสายกายา (จุดฝึกใช้ ProximityPrompt ไม่ต้องใช้ Remote)
+	-- C→S: () -> { CanAttempt, Reason, Chance, Realm }
+	BodyGetBreakthroughInfo = "C→S () -> info ข้อมูลการทะลวงขั้นกายา",
+	-- C→S: (confirm: boolean) -> (ok, reason, { Success, Chance, LostExp, Realm }?)
+	BodyBreakthrough = "C→S (confirm) -> (ok, reason, result) ทะลวงขั้นกายา",
 })
 
 return table.freeze(Remotes)
