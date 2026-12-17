@@ -1,0 +1,226 @@
+# DATA_SCHEMA — ข้อมูลผู้เล่น, DataService และ Remote กลาง
+
+> Issue #5 · เจ้าของ: คนที่ 1 (ฝ่ายโครงสร้างกลางและเศรษฐกิจ)
+> เอกสารนี้เป็น "สัญญากลาง" ของทีม ถ้าจะเพิ่มหรือแก้ field หรือ Remote ให้แก้เอกสารนี้ใน PR เดียวกัน
+
+## 1. โครงสร้างไฟล์
+
+```text
+src/shared/                      → ReplicatedStorage.Shared
+  Config/DataConfig.luau         ค่าตั้งระบบเซฟ (SchemaVersion, ชื่อ DataStore, autosave, retry)
+  Config/GameIds.luau            รหัสคงที่ + ชื่อไทย: เงิน, คุณสมบัติ, สำนัก, ยศศิษย์
+  Config/DefaultProfile.luau     ค่าเริ่มต้นผู้เล่นใหม่
+  Types/PlayerData.luau          ชนิดข้อมูล Profile และรายชื่อ section
+  Net/init.luau                  Net: ใช้ Remote ทุกตัวผ่านโมดูลนี้
+  Net/Remotes.luau               ทะเบียน Remote กลาง (เพิ่ม Remote ใหม่ที่นี่ที่เดียว)
+  Net/Validate.luau              ตัวช่วยตรวจ input จาก client
+  Net/RateLimiter.luau           จำกัดความถี่การเรียก Remote
+  Util/Lifecycle.luau            ลำดับเริ่มระบบ Init → Start
+  Util/Signal.luau, TableUtil.luau
+src/server/                      → ServerScriptService.Server
+  init.server.luau               บูต: สร้าง Remote แล้วเริ่มทุก service
+  Services/DataService/          โหลด/เซฟ/แก้ข้อมูลผู้เล่น
+    init.luau, DataStoreAdapter.luau, MockAdapter.luau, Migrations.luau, AdapterTypes.luau
+src/client/                      → StarterPlayerScripts.Client
+  init.client.luau               บูต: เริ่มทุก controller
+  Controllers/DataController.luau  สำเนาข้อมูลผู้เล่นฝั่ง client (อ่านอย่างเดียว)
+```
+
+## 2. Profile (SchemaVersion 1)
+
+ข้อมูลทั้งหมดของผู้เล่น 1 คนที่เซฟลง DataStore ชนิดเต็มอยู่ใน `Types/PlayerData.luau`
+
+| Section | Field | ชนิด | ค่าเริ่มต้น | ความหมาย |
+|---|---|---|---|---|
+| (ราก) | `SchemaVersion` | number | 1 | เวอร์ชันโครงข้อมูล |
+| `CharacterCreated` | — | boolean | false | สร้างตัวละครแล้วหรือยัง |
+| (ราก) | `CreatedAt` | number | os.time() | เวลาที่สร้างข้อมูลครั้งแรก |
+| `Identity` | `DisplayName`, `Age`, `Origin`, `Title` | string, number, string, string | "", 18*, "", "" | ตัวตนตัวละคร |
+| `Talent` | `SpiritualRoot`, `Bone`, `Physique`, `Bloodline` | number 0–4 | 0 | คุณสมบัติ 4 สาย (0 = ไม่มี) |
+| `QiCultivation` | `Realm`, `Stage`, `EXP` | number | 0, 0, 0 | สายปราณ: Realm 0 = มนุษย์, Realm ≥ 1 มี Stage 1–9 |
+| `BodyCultivation` | `Realm`, `Stage`, `EXP` | number | 0, 0, 0 | สายกายา แยกจากปราณ |
+| `Life` | `Hunger`, `Thirst`, `InjuryUntil` | number | 100, 100, 0 | ค่าชีวิตที่ต้องเซฟ (HP/Qi/Stamina เป็นค่า runtime ไม่เซฟ) |
+| `Currency` | `GoldTael`, `SpiritStone`, `HighSpiritStone` | number (จำนวนเต็ม) | 100*, 0, 0 | เงิน 3 ระดับ |
+| `Sect` | `Id`, `Rank`, `Contribution`, `JoinedAt`, `LeftAt` | string, number… | "", 0, 0, 0, 0 | สำนัก (`""` = ไม่มี), ยศ 0–4 |
+| `Inventory` | `Slots`, `NextUid` | array, number | {}, 1 | กระเป๋า แต่ละช่อง `{ ItemId, Quantity, Uid?, Quality?, Durability? }` |
+| `Equipment` | `Weapon`, `Armor` | string | "", "" | Uid ของของที่ใส่อยู่ (`""` = ไม่ได้ใส่) |
+| `KnownTechniques` | `[techniqueId] = true` | map | {} | วิชา/สกิลที่เรียนแล้ว |
+| `SkillLoadout` | `[1..4] = skillId` | array | {"","","",""} | ช่องสกิล (`""` = ว่าง) |
+| `Mastery` | `[masteryId] = { Level, EXP }` | map | {} | ความชำนาญ |
+| `LearnedRecipes` | `[recipeId] = true` | map | {} | สูตรยา/แปลนอาวุธที่เรียนแล้ว |
+| `Karma` | `Value`, `Bounty` | number | 0, 0 | ความดี/ชั่ว และค่าหัว |
+| `Titles` | `[titleId] = true` | map | {} | ฉายาที่ปลดล็อก |
+| `Counters` | `[counterId] = number` | map | {} | ตัวนับความก้าวหน้า เช่น `JobsCompleted` |
+| (ราก) | `ProcessedTransactions` | map | {} | ภายใน DataService เท่านั้น: รหัสธุรกรรมที่ทำแล้ว (กันให้รางวัลซ้ำ) |
+
+`*` = **[PROTOTYPE DEFAULT]** ไม่ได้มาจากเอกสาร Setting โลก ปรับได้ใน `Config/DefaultProfile.luau`
+
+**รหัสคงที่** (`Config/GameIds.luau`) ห้ามเปลี่ยนหลังมีข้อมูลจริง เพราะถูกเซฟลง DataStore:
+- เงิน: `GoldTael`, `SpiritStone`, `HighSpiritStone`
+- คุณสมบัติ: `SpiritualRoot`, `Bone`, `Physique`, `Bloodline`
+- สำนัก: `ImmortalSword` (เหนือ), `DivineMedicine` (ใต้), `HeavenlyDemon` (ตะวันตก), `MingDynasty` (ตะวันออก), `Buddhist` (ตะวันออกเฉียงเหนือ)
+
+**การเก็บ ID ของระบบอื่น** (itemId, techniqueId, recipeId, masteryId ฯลฯ) เป็นของแต่ละระบบ ให้ใช้รูปแบบ `[%w_]+` ยาวไม่เกิน 64 ตัวอักษร เพื่อให้ `Net.Validate.id` ใช้ตรวจได้
+
+## 3. วิธีใช้ DataService (server)
+
+```lua
+local DataService = require(script.Parent.DataService) -- จาก service อื่นใน Services/
+
+-- อ่าน (ได้สำเนา)
+local currency = DataService:Get(player, "Currency")
+
+-- แก้ 1 section
+DataService:UpdateSection(player, "Life", function(life)
+    life.Hunger = math.min(100, life.Hunger + 25)
+end)
+
+-- แก้หลาย section แบบ all-or-nothing + กันทำซ้ำด้วย transactionId
+local ok, reason = DataService:Update(player, { "Currency", "Inventory" }, function(d)
+    if d.Currency.GoldTael < 15 then
+        return false -- ยกเลิก ไม่มีอะไรถูกแก้
+    end
+    d.Currency.GoldTael -= 15
+    table.insert(d.Inventory.Slots, { ItemId = "Mantou", Quantity = 1 })
+    return true
+end, "shop:" .. purchaseId)
+```
+
+| ฟังก์ชัน | คำอธิบาย |
+|---|---|
+| `Update(player, sections, mutator, transactionId?)` | แก้หลาย section คืน `(ok, reason)` |
+| `UpdateSection(player, section, mutator, transactionId?)` | แก้ section เดียวที่เป็นตาราง |
+| `Get(player, section)` | สำเนา section (nil ถ้ายังไม่โหลด) |
+| `GetSnapshot(player)` | สำเนาทุก section + เลขเวอร์ชัน |
+| `IsLoaded(player)` / `WaitForProfile(player, timeout?)` | เช็ก/รอโหลดเสร็จ |
+| `SaveNow(player)` | เซฟทันที (yield) |
+| `IsPersistent()` | true = DataStore จริง, false = Mock |
+| `ProfileLoaded` | Signal `(player, isNew)` |
+| `ProfileReleasing` | Signal `(player)` ก่อนเซฟครั้งสุดท้าย (handler ที่ไม่ yield ยัง Update ได้) |
+
+**`reason` ที่เป็นไปได้:** `Ok`, `NotLoaded`, `Closed`, `Duplicate`, `UnknownSection`, `Yielded`, `Error`, `Aborted`, `TypeMismatch`
+
+**กติกา**
+- ห้ามเรียก `DataStoreService` ตรงจากที่อื่น
+- `mutator` ห้าม yield ถ้า yield หรือ error ระบบจะยกเลิกทั้งหมด ข้อมูลไม่เปลี่ยน
+- ตารางที่ `Get` คืนเป็นสำเนา แก้แล้วไม่มีผลกับเซฟ
+- ห้ามเปลี่ยนชนิดของ section เช่น เปลี่ยนตารางเป็นตัวเลข ระบบจะยกเลิกและคืน `TypeMismatch`
+- ทุกครั้งที่ `Update` สำเร็จ ระบบส่ง `DataChanged` ให้ client เจ้าของข้อมูลเอง
+
+## 4. วิธีใช้ DataController (client)
+
+```lua
+local DataController = require(script.Parent.DataController) -- จาก controller อื่นใน Controllers/
+DataController:WaitUntilReady()
+local talent = DataController:Get("Talent")
+DataController.Changed:Connect(function(section, value) ... end)
+```
+
+ข้อมูลฝั่ง client เป็นสำเนาอ่านอย่างเดียว ถ้าจะเปลี่ยนต้องขอ server ผ่าน Remote
+
+## 5. Remote กลาง (Net)
+
+**ทะเบียน:** `shared/Net/Remotes.luau` ถ้าใช้ชื่อที่ยังไม่ลงทะเบียน Net จะ error ทันที
+
+| ชื่อ | ชนิด | ทิศทาง | Payload | เจ้าของ |
+|---|---|---|---|---|
+| `DataChanged` | RemoteEvent | S→C | `(section, value, version)` | DataService |
+| `GetMyData` | RemoteFunction | C→S | `() -> { Sections, Versions }?` | DataService |
+
+**ขั้นตอนเพิ่ม Remote ใหม่**
+1. เพิ่มชื่อและคำอธิบายใน `Net/Remotes.luau` ตั้งชื่อขึ้นต้นด้วยระบบของตัวเอง เช่น `ShopBuy`, `SectJoin`
+2. เพิ่มแถวในตารางด้านบน
+3. ฝั่ง server ใช้ `Net.onEvent` หรือ `Net.onInvoke` ซึ่งมี rate limit และกัน handler error ให้แล้ว
+4. **ตรวจทุก argument** ด้วย `Net.Validate` ก่อนใช้
+5. client ส่งแค่ความตั้งใจ ห้ามรับราคา ดาเมจ รางวัล หรือเวลาจาก client
+
+```lua
+-- server
+Net.onEvent("ShopBuy", function(player, itemId, quantity)
+    if not (Net.Validate.id(itemId) and Net.Validate.integer(quantity, 1, 99)) then
+        return
+    end
+    -- ... ราคาอ่านจาก config ฝั่ง server เท่านั้น
+end, { RateLimit = 5, RatePer = 1 })
+
+-- client
+Net.fireServer("ShopBuy", "Mantou", 2)
+```
+
+**Validate ที่มีให้:** `finiteNumber`, `number`, `integer`, `boolean`, `string`, `id`, `oneOf`, `vector3`, `direction`
+
+## 6. นโยบายการเซฟข้อมูล
+
+**Adapter ที่ใช้**
+- **Studio** (ค่าเริ่มต้น): ใช้ **Mock** ข้อมูลอยู่แค่ใน session นี้ ⚠ ไม่ได้พิสูจน์การเซฟข้ามเซิร์ฟเวอร์หรือข้ามการเข้าเกม
+- **Studio ทดสอบ DataStore จริง:** ตั้ง `UseRealDataStoreInStudio = true` และเปิด *Studio Access to API Services* ระบบจะใช้ store แยกชื่อ `PlayerData_STUDIO_TEST_v1` ไม่แตะข้อมูลผู้เล่นจริง
+- **เซิร์ฟเวอร์จริง:** ใช้ `PlayerData_v1`
+
+**Session lock**
+- โหลดข้อมูลด้วย `UpdateAsync` แล้วเขียน lock ของเซิร์ฟเวอร์นี้ลงไปพร้อมกัน
+- ถ้าเซิร์ฟเวอร์อื่นถือ lock อยู่ จะรอ 6 × 5 วินาที แล้วถ้ายังไม่ปล่อยจะ kick พร้อมข้อความ
+- lock ที่เก่ากว่า 30 นาที ถือว่าเซิร์ฟเวอร์เดิมตายแล้ว ยึดได้
+- autosave รีเฟรช lock ทุก 10 นาที แม้ข้อมูลไม่เปลี่ยน
+- ถ้าเซฟแล้วพบว่า lock ไม่ใช่ของเรา ระบบจะหยุดเซฟและ kick ผู้เล่น ไม่เขียนทับ
+
+**การป้องกันข้อมูลเสีย**
+- **โหลดไม่สำเร็จ:** retry 5 ครั้ง แล้ว kick ผู้เล่น **ไม่สร้างข้อมูลเปล่าทับของเดิม**
+- **ข้อมูลเวอร์ชันใหม่กว่าเซิร์ฟเวอร์:** ไม่โหลด kick และปล่อย lock โดยเขียนข้อมูลเดิมกลับไปเหมือนเดิม
+- **field ที่ขาด:** เติมจาก `DefaultProfile` อัตโนมัติ
+- **field ที่ชนิดผิด:** แทนด้วยค่าเริ่มต้นและพิมพ์ warn บอก path
+
+**การเซฟ**
+- **Autosave:** ทุก 120 วินาที เฉพาะคนที่ข้อมูลเปลี่ยน
+- **ตอนออก/ปิดเซิร์ฟเวอร์:** เซฟและปล่อย lock ตอนผู้เล่นออก ส่วน `BindToClose` รอเซฟทุกคนนานสุด 25 วินาที
+
+**กันการให้รางวัลซ้ำ**
+- ส่ง `transactionId` ไปกับ `Update` ระบบจะทำได้ครั้งเดียว
+- เก็บรหัสล่าสุดไว้ 200 รายการต่อผู้เล่น
+
+## 7. การเปลี่ยนโครงข้อมูล
+
+**เพิ่ม field ใหม่**
+- เพิ่มใน `DefaultProfile` และ `Types/PlayerData.luau`
+- ไม่ต้องเพิ่ม SchemaVersion เพราะระบบเติมให้อัตโนมัติ
+- ถ้าเป็น section ใหม่ทั้งก้อน ให้เพิ่มใน `PlayerData.Sections` ด้วย
+
+**เปลี่ยนชื่อ / ย้าย / เปลี่ยนชนิด / ลบ field**
+1. เพิ่ม `DataConfig.SchemaVersion` ขึ้น 1
+2. เขียน `Steps[เวอร์ชันเดิม]` ใน `Migrations.luau`
+3. อัปเดตเอกสารนี้
+
+**ห้ามเปลี่ยน** `DataStoreName` เพราะจะได้ store ใหม่ที่ว่างเปล่า
+
+## 8. ลำดับเริ่มระบบ (Lifecycle)
+
+- **Server:** ทุก ModuleScript ใน `src/server/Services/` ถูก `require` อัตโนมัติ ส่วน **client** ทำแบบเดียวกันกับ `src/client/Controllers/`
+- **ลำดับ:** เรียง `Priority` จากน้อยไปมาก (ค่าเริ่มต้น 100) แล้วเรียก `Init` ทุกตัวก่อน จากนั้นเรียก `Start` ทุกตัว
+- **Priority 0:** `DataService` และ `DataController` ใช้ค่านี้ จึงพร้อมก่อนระบบอื่น
+- **`Init`:** เตรียมของเท่านั้น ห้าม yield นาน ถ้า `Init` ของตัวไหน error ระบบจะหยุดบูตทั้งหมด
+- **`Start`:** รันใน thread ของตัวเอง yield ได้
+- **เพิ่ม service ใหม่:** แค่สร้างไฟล์ใหม่ ไม่ต้องแก้ `init.server.luau` จึงไม่ชนกันใน PR
+
+```lua
+-- src/server/Services/ShopService.luau
+local ShopService = { Priority = 50 }
+function ShopService:Init() end
+function ShopService:Start() end
+return ShopService
+```
+
+## 9. การทดสอบ
+
+**ตรวจได้โดยไม่ต้องเปิด Studio**
+- `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`
+- ตรวจ type ด้วย luau-lsp
+
+**ต้องทดสอบใน Studio (ยังไม่ได้ทดสอบ: ตอนนี้ยังไม่ sync เข้า Studio)**
+1. **เข้าเกมครั้งแรก:** Output ต้องขึ้น `ใช้ storage: Mock` และ `DataController:Get("Currency").GoldTael == 100`
+2. **`Update` สำเร็จ:** ฝั่ง client ได้ `Changed` ที่มีค่าใหม่
+3. **ยกเลิกการแก้:** `Update` ที่คืน false หรือ error ต้องไม่ทำให้ข้อมูลเปลี่ยน
+4. **mutator yield:** ใช้ `task.wait` ใน mutator ต้องได้ `Yielded` และข้อมูลไม่เปลี่ยน
+5. **transactionId ซ้ำ:** ส่งรหัสเดิมรอบที่สองต้องได้ `Duplicate`
+6. **retry ตอนโหลด:** `SetAdapterForTesting(MockAdapter.new({ FailLoads = 2 }))` ต้องโหลดสำเร็จหลัง retry
+7. **โหลดล้มเหลวทั้งหมด:** `FailLoads = 99` ต้องถูก kick และไม่มีข้อมูลเปล่าเซฟทับ
+8. **lock ชนกัน:** ใช้ `SetRecord` ใส่ lock ของ session อื่นที่ยังไม่หมดอายุ ต้องรอแล้วถูก kick ด้วยข้อความ lock
+9. **เซฟข้ามการเข้าเกม:** ใช้ DataStore ทดสอบจริง (`UseRealDataStoreInStudio = true`) เพราะ Mock พิสูจน์ไม่ได้
