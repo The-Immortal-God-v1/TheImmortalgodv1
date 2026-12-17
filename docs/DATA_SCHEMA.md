@@ -163,6 +163,8 @@ DataController.Changed:Connect(function(section, value) ... end)
 | `BodyGetBreakthroughInfo` | RemoteFunction | C→S | `() -> { CanAttempt, Reason, Chance, Realm }` | BodyService |
 | `BodyBreakthrough` | RemoteFunction | C→S | `(confirm) -> (ok, reason, { Success, Chance, LostExp, Realm }?)` | BodyService |
 | `JobCancel` | RemoteFunction | C→S | `() -> (ok, reason)` | JobsService |
+| `FishingReel` | RemoteFunction | C→S | `() -> (caught, reason, itemId?)` | FishingService |
+| `CookingCook` | RemoteFunction | C→S | `(recipeId) -> (ok, reason)` | CookingService |
 
 **ขั้นตอนเพิ่ม Remote ใหม่**
 1. เพิ่มชื่อและคำอธิบายใน `Net/Remotes.luau` ตั้งชื่อขึ้นต้นด้วยระบบของตัวเอง เช่น `ShopBuy`, `SectJoin`
@@ -694,7 +696,68 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
   - หายได้เร็วขึ้นถ้านอนเตียงโรงเตี๊ยม
 - **ยังไม่มีในงานนี้:** ยารักษาบาดเจ็บ (รอระบบปรุงยา)
 
-## 17. การทดสอบ
+## 17. เก็บสมุนไพร/ขุดแร่ ตกปลา และทำอาหาร — Issue #26
+
+**ไฟล์:** `Config/GatheringConfig.luau`, `Services/GatheringService.luau`, `Services/FishingService.luau`, `Services/CookingService.luau` และไอเทมใหม่ใน `Config/ItemConfig.luau`
+**ตัวเลข:** [PROTOTYPE DEFAULT] ส่วนจำนวนที่ได้ เวลาเกิดใหม่ และเวลากดค้าง เป็นค่า `[เสนอ]` ใน config
+
+### ไอเทมวัตถุดิบใหม่
+| Id | ชื่อ | ความหายาก | ราคาขาย (ยังไม่เปิดขาย) |
+|---|---|---|---|
+| `SpiritGrass` | หญ้าวิญญาณ | 1 | 4 |
+| `RedGinseng` | โสมแดง | 1 | 6 |
+| `JadeLotus` | บัวหยก | 2 | 15 |
+| `MoonOrchid` | กล้วยไม้จันทรา | 3 | 40 |
+| `BloodLingzhi` | เห็ดหลินจือโลหิต | 3 | 45 |
+| `IronOre` | แร่เหล็ก | 1 | 5 |
+| `SpiritJade` | หยกวิญญาณ | 2 | 20 |
+| `StarIron` | เหล็กดารา | 3 | 50 |
+| `RawFish` | ปลาดิบ | 1 | 20 |
+| `SpiritCarp` | ปลาคาร์ปวิญญาณ | 2 | 80 |
+| `RawMeat` | เนื้อดิบ (ล่าสัตว์ อยู่ใน Issue ถัดไป) | 1 | 15 |
+
+### จุดเก็บสมุนไพร/ขุดแร่ (คนที่ 4 วาง Part ติด tag `Gather_<ItemId>` เช่น `Gather_IronOre`)
+- **การเก็บ:** server สร้าง ProximityPrompt **กดค้าง** (1.5–4 วิ ตามชนิด) ได้ของเข้ากระเป๋าจริงแบบสุ่มจำนวน
+- **จุดหมด:** Part โปร่งใส, attribute `Depleted = true`, prompt ปิด จนเกิดใหม่ตามเวลา (45–360 วิ ตามความหายาก)
+  - **เก็บได้คนเดียวต่อรอบ:** ตรวจ ให้ของ และปิดจุดในจังหวะเดียว ไม่มี yield คั่น
+- **กระเป๋าเต็ม:** ได้ `InventoryFull` และ**จุดยังไม่หมด**
+- **ขุดแร่:** ได้ Body EXP 2 ผ่าน `BodyService:GrantBodyExp` (มีเพดานต่อนาที)
+- **ตัวนับ:** `Counters.HerbsGathered` และ `Counters.OreMined`
+- **จุดหายาก:** ความหายาก ≥ 2 ควรวางในพื้นที่เสี่ยงหรือดินแดนต้องห้าม
+- **สำหรับ UI:** `GatherResult` เช่น `"Ok:IronOre:2"` หรือ `"Fail:InventoryFull"`
+
+### ตกปลา (Part ติด tag `Fishing_Spot`)
+- **ขั้นตอน:**
+  1. กด **"ตกปลา / ดึงเบ็ด"** เพื่อเหวี่ยงเบ็ด (`FishingState = "Waiting"`)
+  2. สุ่มรอ 3–8 วิฝั่ง server จนปลากิน (`FishingState = "Bite"`)
+  3. ต้องกด**อีกครั้ง** (หรือ Remote `FishingReel`) ภายใน 1.5 วิ
+- **ผล:**
+  - ดึงทันได้ **ปลาดิบ 95%** หรือ **ปลาคาร์ปวิญญาณ 5%** จำนวน 1 ตัว
+  - กดก่อนปลากินได้ `TooEarly` กดช้าไปได้ `Missed` (ปลาหลุดทั้งคู่)
+- **เลิกตก:** ขยับห่างเกิน 6 stud หรือตาย
+- **ตกไม่ได้เมื่อ:** กำลังทำงานหรืออยู่ในการต่อสู้
+- **ตัวนับ:** `Counters.FishCaught`
+- **สำหรับ UI:** `FishingState` (แสดง "!" ตอน `Bite`) และ `FishingResult`
+
+### ทำอาหาร (Part ติด tag `Cook_Stove`)
+| สูตร | วัตถุดิบ | ได้ |
+|---|---|---|
+| `GrilledFish` | ปลาดิบ 1 | ปลาย่าง 1 (Hunger +50) |
+| `GrilledMeat` | เนื้อดิบ 1 | เนื้อย่าง 1 (Hunger +60) |
+
+- **กดที่เตา (กดค้าง 2 วิ):** ทำสูตรแรกที่มีวัตถุดิบ หรือใช้ Remote `CookingCook(recipeId)` เพื่อเลือกสูตรเอง (ต้องยืนใกล้เตา)
+- **การใช้วัตถุดิบ:** ลบวัตถุดิบและเพิ่มอาหารใน `Update` ครั้งเดียว
+  - **ขาดวัตถุดิบ:** ได้ `Missing:<itemId>:<จำนวนที่ขาด>`
+  - **กระเป๋าเต็ม:** ยกเลิกทั้งหมด**วัตถุดิบไม่หาย**
+- **ตัวนับ:** `Counters.MealsCooked`
+- **สำหรับ UI:** `CookResult`
+
+**ยังไม่มีในงานนี้:**
+- **ขายของคืนร้าน:** ยังไม่เปิดตามที่ตกลงไว้ ใส่ราคาขายไว้แล้ว
+- **ความชำนาญ (Mastery):** อยู่ใน Issue ปรุงยา/ตีเหล็ก
+- **ล่าสัตว์ (เนื้อดิบ):** รอระบบต่อสู้
+
+## 18. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**
 - `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`
