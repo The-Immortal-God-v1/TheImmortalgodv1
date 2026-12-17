@@ -54,6 +54,16 @@ Remotes.Functions = table.freeze({
 
 	-- [LifeService] C→S: (itemId) -> (ok, reason) กิน/ดื่ม/กินยา 1 ชิ้นจากกระเป๋า
 	LifeConsume = "C→S (itemId) -> (ok, reason) กิน/ดื่ม/กินยา",
+
+	-- [CultivationService] ฝึกปราณ
+	-- C→S: (on: boolean) -> (ok, reason) เริ่ม/หยุดนั่งสมาธิ
+	CultivationSetMeditating = "C→S (on) -> (ok, reason) เริ่ม/หยุดนั่งสมาธิ",
+	-- C→S: () -> (ok, reason, expGained) ดูดซับหินวิญญาณ 1 ก้อนขณะนั่งสมาธิ
+	CultivationAbsorbStone = "C→S () -> (ok, reason, exp) ดูดซับหินวิญญาณ",
+	-- C→S: () -> { CanAttempt, Reason, Chance, Realm } ข้อมูลก่อนทะลวง
+	CultivationGetBreakthroughInfo = "C→S () -> info ข้อมูลการทะลวงขั้น",
+	-- C→S: (confirm: boolean) -> (ok, reason, { Success, Chance, LostExp, Realm }?) ทะลวงขั้น
+	CultivationBreakthrough = "C→S (confirm) -> (ok, reason, result) ทะลวงขั้น",
 })
 
 return table.freeze(Remotes)
