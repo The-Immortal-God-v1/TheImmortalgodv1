@@ -36,6 +36,18 @@ Remotes.Functions = table.freeze({
 	-- [ShopService] C→S: (talentId, fromTier: integer) -> (ok, reason, newTier)
 	-- อัปเกรดคุณสมบัติ 1 ขั้นที่ตลาดมืด ต้องยืนใกล้จุดที่ติด tag BlackMarket
 	BlackMarketUpgradeTalent = "C→S (talentId, fromTier) -> (ok, reason, newTier) อัปเกรดคุณสมบัติที่ตลาดมืด",
+
+	-- [SectService] ทุกตัวต้องยืนใกล้ NPC สำนัก (tag Sect_<FactionId>)
+	-- C→S: (factionId) -> (ok, reason, requirementText?) สมัครเข้าสำนัก (หัก 1 หินวิญญาณเมื่อสำเร็จ)
+	SectJoin = "C→S (factionId) -> (ok, reason, requirementText?) สมัครเข้าสำนัก",
+	-- C→S: (confirm: boolean) -> (ok, reason) ออกจากสำนัก (ยศ/Contribution หาย)
+	SectLeave = "C→S (confirm) -> (ok, reason) ออกจากสำนัก",
+	-- C→S: () -> (ok, reason, rank) ขอเลื่อนยศ 1 ขั้น
+	SectRequestPromotion = "C→S () -> (ok, reason, rank) ขอเลื่อนยศ",
+	-- C→S: () -> (ok, reason, reward | waitSeconds) รับเบี้ยเลี้ยง
+	SectClaimStipend = "C→S () -> (ok, reason, reward|waitSeconds) รับเบี้ยเลี้ยง",
+	-- C→S: (itemId, quantity) -> (ok, reason, contributionGained) บริจาคไอเทมให้สำนัก
+	SectDonate = "C→S (itemId, quantity) -> (ok, reason, gained) บริจาคไอเทมให้สำนัก",
 })
 
 return table.freeze(Remotes)

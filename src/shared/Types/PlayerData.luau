@@ -45,6 +45,8 @@ export type Sect = {
 	Contribution: number,
 	JoinedAt: number, -- os.time()
 	LeftAt: number, -- os.time() ที่ออกจากสำนักล่าสุด
+	LastStipendAt: number, -- os.time() ที่รับเบี้ยเลี้ยงล่าสุด (0 = ยังไม่เคย)
+	ContributionSinceStipend: number, -- Contribution ที่ได้ตั้งแต่รับเบี้ยเลี้ยงรอบก่อน
 }
 
 export type InventorySlot = {
