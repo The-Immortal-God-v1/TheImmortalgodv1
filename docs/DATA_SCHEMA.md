@@ -60,6 +60,26 @@ src/client/                      → StarterPlayerScripts.Client
 - คุณสมบัติ: `SpiritualRoot`, `Bone`, `Physique`, `Bloodline`
 - สำนัก: `ImmortalSword` (เหนือ), `DivineMedicine` (ใต้), `HeavenlyDemon` (ตะวันตก), `MingDynasty` (ตะวันออก), `Buddhist` (ตะวันออกเฉียงเหนือ)
 
+**ขอบเขตการฝึกตน** (`GameIds`, Issue #16) ทั้งสองสายมี Realm 0 = มนุษย์ธรรมดา และ Realm 1–9 แต่ละ Realm มี Stage 1–9 ทะลวงที่ Stage 9
+
+| Realm | สายปราณ (`QiRealmNames`) | สายกายา (`BodyRealmNames`) |
+|---|---|---|
+| 0 | มนุษย์ธรรมดา | มนุษย์ธรรมดา |
+| 1 | ก่อปราณ | หลอมเนื้อ |
+| 2 | รวมปราณ | หลอมกระดูก |
+| 3 | สร้างรากฐาน | หลอมโลหิต |
+| 4 | แก่นทองคำ | กายาเหล็ก |
+| 5 | วิญญาณแรกกำเนิด | กายาหยก |
+| 6 | แปรเทพ | กายาทองคำ |
+| 7 | หลอมสุญญตา | กายาจักรพรรดิ |
+| 8 | มหายาน | กายาเทวะ |
+| 9 | เทพอมตะ | กายาอมตะ |
+
+**ฟังก์ชันแสดงผล:**
+- `GameIds.realmName("Qi", 2)` ได้ `"รวมปราณ"`
+- `GameIds.realmLabel("Body", 4, 7)` ได้ `"กายาเหล็ก ขั้น 7"`
+- **ค่าคงที่:** `GameIds.MaxRealm = 9` และ `GameIds.StagesPerRealm = 9`
+
 **การเก็บ ID ของระบบอื่น** (itemId, techniqueId, recipeId, masteryId ฯลฯ) เป็นของแต่ละระบบ ให้ใช้รูปแบบ `[%w_]+` ยาวไม่เกิน 64 ตัวอักษร เพื่อให้ `Net.Validate.id` ใช้ตรวจได้
 
 ## 3. วิธีใช้ DataService (server)
