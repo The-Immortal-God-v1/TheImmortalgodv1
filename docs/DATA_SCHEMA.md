@@ -126,6 +126,7 @@ DataController.Changed:Connect(function(section, value) ... end)
 |---|---|---|---|---|
 | `DataChanged` | RemoteEvent | S→C | `(section, value, version)` | DataService |
 | `GetMyData` | RemoteFunction | C→S | `() -> { Sections, Versions }?` | DataService |
+| `CurrencyExchange` | RemoteFunction | C→S | `(fromId, toId, fromAmount) -> (ok, reason, received)` | CurrencyService |
 
 **ขั้นตอนเพิ่ม Remote ใหม่**
 1. เพิ่มชื่อและคำอธิบายใน `Net/Remotes.luau` ตั้งชื่อขึ้นต้นด้วยระบบของตัวเอง เช่น `ShopBuy`, `SectJoin`
@@ -208,7 +209,64 @@ function ShopService:Start() end
 return ShopService
 ```
 
-## 9. การทดสอบ
+## 9. ระบบเงิน 3 ระดับ (CurrencyService) — Issue #7
+
+**อัตราแลก** (จากเอกสาร Setting โลก ห้ามแก้) อยู่ใน `Config/CurrencyConfig.luau`
+
+| เงิน | รหัส | มูลค่า (ตำลึงทอง) |
+|---|---|---|
+| ตำลึงทอง | `GoldTael` | 1 |
+| หินวิญญาณ | `SpiritStone` | 1,000 |
+| หินวิญญาณระดับสูง | `HighSpiritStone` | 100,000 (= 100 หินวิญญาณ) |
+
+**ใช้จาก service อื่น (server)**
+
+```lua
+local CurrencyService = require(script.Parent.CurrencyService)
+
+CurrencyService:Add(player, "GoldTael", 30, "job:serve:" .. jobId)          -- ให้เงิน (กันซ้ำด้วย transactionId)
+local ok, reason = CurrencyService:Spend(player, { SpiritStone = 1 }, "sect:join:" .. requestId)
+CurrencyService:CanAfford(player, { GoldTael = 15 })
+CurrencyService:Get(player) -- { GoldTael, SpiritStone, HighSpiritStone } (สำเนา)
+```
+
+**หักเงินพร้อมแก้ข้อมูลส่วนอื่นในครั้งเดียว** (เช่น ร้านค้า หักเงิน + เพิ่มของเข้ากระเป๋า) ให้ใช้ `CurrencyMath` ใน `DataService:Update`:
+
+```lua
+local CurrencyMath = require(ReplicatedStorage.Shared.Util.CurrencyMath)
+DataService:Update(player, { "Currency", "Inventory" }, function(d)
+    if not CurrencyMath.applySpend(d.Currency, { GoldTael = 15 }) then
+        return false -- เงินไม่พอ: ไม่มีอะไรถูกแก้
+    end
+    table.insert(d.Inventory.Slots, { ItemId = "Mantou", Quantity = 1 })
+    return true
+end, "shop:" .. purchaseId)
+```
+
+**`CurrencyMath` (ใช้ได้ทั้ง server/client)**
+- `canAfford(balance, costs)`
+- `applySpend(balance, costs)` / `applyAdd(balance, id, amount)` / `applyExchange(balance, fromId, toId, fromAmount)` แก้ตารางเฉพาะตอนสำเร็จ
+- `quoteExchange(fromId, toId, fromAmount)` คำนวณยอดที่จะได้ ใช้แสดงในหน้า UI ก่อนกดแลก
+- `totalValueInGoldTael(balance)`
+
+**กฎการแลกเงิน**
+- แลกได้ทุกคู่ ทั้งขึ้นและลง จำนวนเป็นจำนวนเต็ม
+- ต้องลงตัวพอดี เช่น ทอง 1,500 → หินวิญญาณ ได้ `NotDivisible` ต้องแลก 1,000 หรือ 2,000
+- ไม่มีค่าธรรมเนียม ไม่มีปัดเศษ
+- เงินไม่พอ (`Insufficient`) ต้องไม่ถูกหักเลย
+- แต่ละชนิดมียอดสูงสุด 1e12 (`Overflow`) และแลกได้สูงสุด 1,000,000 หน่วยต่อครั้ง (`TooLarge`)
+
+**จุดแลกเงิน**
+- **คนที่ 4:** ติด tag `CurrencyExchangePoint` ที่ BasePart หรือ Model ใน Workspace
+- **server:** ตรวจว่าผู้เล่นมีชีวิตอยู่ และยืนห่างจุดไม่เกิน 12 stud ถ้าไกลเกินได้ `TooFar` ถ้าไม่มีตัวละครหรือตายได้ `NoCharacter`
+- **คนที่ 5 (UI):** เรียก `Net.invokeServer("CurrencyExchange", "GoldTael", "SpiritStone", 1000)` จะได้ `(ok, reason, received)` คืนมา ส่วนยอดเงินใหม่จะมาทาง `DataController.Changed("Currency")`
+
+**`reason` ที่เป็นไปได้**
+- จาก `CurrencyMath`: `Ok`, `InvalidCurrency`, `InvalidAmount`, `Insufficient`, `Overflow`, `SameCurrency`, `NotDivisible`, `TooLarge`
+- จาก Remote: `InvalidRequest`, `TooFar`, `NoCharacter`
+- จาก `DataService`: `NotLoaded`, `Closed`, `Duplicate` ฯลฯ
+
+## 10. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**
 - `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`

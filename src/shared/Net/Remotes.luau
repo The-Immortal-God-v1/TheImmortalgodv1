@@ -24,6 +24,10 @@ Remotes.Functions = table.freeze({
 	-- [DataService] C→S: () -> Snapshot?
 	-- ขอข้อมูลตัวเองทั้งหมดตอนเริ่มเกม คืน nil ถ้ายังโหลดไม่เสร็จ
 	GetMyData = "C→S () -> { Sections, Versions }? ขอข้อมูลตัวเองทั้งหมด",
+
+	-- [CurrencyService] C→S: (fromId: CurrencyId, toId: CurrencyId, fromAmount: integer) -> (ok, reason, received)
+	-- แลกเงินที่จุดแลกเงิน ต้องยืนใกล้จุดที่ติด tag CurrencyExchangePoint
+	CurrencyExchange = "C→S (fromId, toId, fromAmount) -> (ok, reason, received) แลกเงินที่จุดแลกเงิน",
 })
 
 return table.freeze(Remotes)
