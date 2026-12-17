@@ -127,6 +127,8 @@ DataController.Changed:Connect(function(section, value) ... end)
 | `DataChanged` | RemoteEvent | S→C | `(section, value, version)` | DataService |
 | `GetMyData` | RemoteFunction | C→S | `() -> { Sections, Versions }?` | DataService |
 | `CurrencyExchange` | RemoteFunction | C→S | `(fromId, toId, fromAmount) -> (ok, reason, received)` | CurrencyService |
+| `ShopBuy` | RemoteFunction | C→S | `(shopId, itemId, quantity) -> (ok, reason)` | ShopService |
+| `BlackMarketUpgradeTalent` | RemoteFunction | C→S | `(talentId, fromTier) -> (ok, reason, newTier)` | ShopService |
 
 **ขั้นตอนเพิ่ม Remote ใหม่**
 1. เพิ่มชื่อและคำอธิบายใน `Net/Remotes.luau` ตั้งชื่อขึ้นต้นด้วยระบบของตัวเอง เช่น `ShopBuy`, `SectJoin`
@@ -266,7 +268,71 @@ end, "shop:" .. purchaseId)
 - จาก Remote: `InvalidRequest`, `TooFar`, `NoCharacter`
 - จาก `DataService`: `NotLoaded`, `Closed`, `Duplicate` ฯลฯ
 
-## 10. การทดสอบ
+## 10. ไอเทม กระเป๋า ร้านค้า และตลาดมืด (ShopService) — Issue #10
+
+### ไอเทม (`Config/ItemConfig.luau`)
+ทุกค่าเป็น [PROTOTYPE DEFAULT] จาก FULL_PROTOTYPE_PROMPT
+
+| Id | ชื่อ | ชนิด | ซ้อนได้ | ผล (`Effect`) | ราคาร้าน (ตำลึงทอง) |
+|---|---|---|---|---|---|
+| `Water` | น้ำดื่ม | Drink | 20 | Thirst +35 | 10 |
+| `Mantou` | หมั่นโถว | Food | 20 | Hunger +25 | 15 |
+| `Rice` | ข้าวสวย | Food | 20 | Hunger +40 | 25 |
+| `GrilledFish` | ปลาย่าง | Food | 20 | Hunger +50 | 40 |
+| `GrilledMeat` | เนื้อย่าง | Food | 20 | Hunger +60 | 50 |
+| `BasicHealingPill` | โอสถรักษาขั้นต้น | Pill | 10 | HP +50 | 80 |
+| `IronSword` | กระบี่เหล็ก | Weapon | ชิ้นเดียว (มี Uid) | PhysicalAtk +5 เมื่อใส่ | 300 |
+
+**แต่ละไอเทมมี:** `StackLimit`, `Unique`, `SellPrice`, `Rarity`, `Effect` และ `Equip`
+- `Effect` เป็นข้อมูลให้ระบบ "ใช้ไอเทม" อ่าน การกิน/ดื่ม/กินยาเป็นงานของคนที่ 2
+- `SellPrice` ใส่ไว้ก่อน แต่**ยังไม่เปิดขายคืนร้าน**
+- กระเป๋ามี 30 ช่อง [PROTOTYPE DEFAULT]
+
+### กระเป๋า (`Util/InventoryMath.luau`, pure)
+- **ฟังก์ชันอ่าน:** `count(inv, itemId)`, `freeSlots(inv)`, `canAdd(inv, itemId, qty)`
+- **`applyAdd(inv, itemId, qty)`:** เติม stack เดิมก่อนแล้วเปิดช่องใหม่ ของชิ้นเดียวได้ `Uid` ใหม่จาก `Inventory.NextUid` ทุกชิ้น
+- **`applyRemove(inv, itemId, qty)` / `applyRemoveUid(inv, uid)`:** สำหรับระบบที่ใช้หรือทำลายไอเทม
+- **เหตุผลที่ได้กลับ:** `UnknownItem`, `InvalidQuantity`, `InventoryFull`, `NotEnoughItems`
+
+### ร้านค้าในเมือง (ซื้ออย่างเดียว)
+- **กำหนดร้าน:** ใน `Config/ShopConfig.luau` ตอนนี้มี `TownGeneral` ใช้ tag `Shop_TownGeneral`
+- **ขั้นตอนซื้อ:** หักเงินและเพิ่มของใน `DataService:Update` ครั้งเดียว โดย**เช็กกระเป๋าก่อนหักเงิน** กระเป๋าเต็มจึงไม่เสียเงิน
+- **จำกัด:** ซื้อได้ 1–99 ชิ้นต่อครั้ง และต้องยืนห่างจุดร้านไม่เกิน 12 stud
+
+```lua
+local ok, reason = ShopService:Buy(player, "TownGeneral", "Mantou", 2) -- server เรียกตรง (ไม่ตรวจระยะ)
+-- client: Net.invokeServer("ShopBuy", "TownGeneral", "Mantou", 2) (ตรวจระยะ)
+```
+
+### ตลาดมืด (อัปเกรดคุณสมบัติ)
+ราคาตามที่ทีมตกลง (ใช้ราคาของ Prompt แทน "หินวิญญาณระดับสูงทุกขั้น" ใน Setting โลก) อยู่ใน `ShopConfig.BlackMarket.TalentUpgradeCost`
+
+| อัปเกรด | ราคา |
+|---|---|
+| 0 → 1 | 2 หินวิญญาณ |
+| 1 → 2 | 10 หินวิญญาณ |
+| 2 → 3 | 1 หินวิญญาณระดับสูง |
+| 3 → 4 | 10 หินวิญญาณระดับสูง |
+
+- **ทีละขั้นเท่านั้น:** ข้ามขั้นไม่ได้ เต็มที่ระดับ 4 แล้วจะได้ `MaxTier`
+- **ป้องกันกดซ้ำ:** client ต้องส่ง `fromTier` (ระดับที่เห็นตอนกด) มาด้วย ถ้าไม่ตรงกับข้อมูลจริงจะได้ `StaleTier` และไม่หักเงิน
+- **จุดตลาดมืด:** ใช้ tag `BlackMarket`
+- **ยังไม่มี:** เงื่อนไข Karma/ชื่อแดงกับสิทธิ์เข้าตลาดมืด จะอยู่ใน Issue Karma
+
+```lua
+ShopService:GetTalentUpgradeCost(currentTier) -- ราคาไปขั้นถัดไป (nil ถ้าเต็ม)
+-- client: Net.invokeServer("BlackMarketUpgradeTalent", "SpiritualRoot", 0) -> (ok, reason, newTier)
+```
+
+**`reason` ที่เป็นไปได้**
+- `ShopBuy`: `Ok`, `InvalidRequest`, `UnknownShop`, `NotSoldHere`, `InvalidQuantity`, `TooFar`, `NoCharacter`, `InventoryFull`, `Insufficient` และเหตุผลจาก DataService
+- `BlackMarketUpgradeTalent`: `Ok`, `InvalidRequest`, `UnknownTalent`, `StaleTier`, `MaxTier`, `TooFar`, `NoCharacter`, `Insufficient` และเหตุผลจาก DataService
+
+**ใครต้องทำอะไรต่อ**
+- **คนที่ 4:** ติด tag `Shop_TownGeneral` ที่ NPC ร้านค้า และ `BlackMarket` ที่ NPC ตลาดมืด
+- **คนที่ 5:** อ่านรายการและราคาจาก `ShopConfig` / `ItemConfig` ได้ตรง ๆ ฝั่ง client แล้วเรียก Remote ด้านบน
+
+## 11. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**
 - `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`
