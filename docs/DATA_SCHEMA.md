@@ -396,7 +396,63 @@ ShopService:GetTalentUpgradeCost(currentTier) -- ราคาไปขั้น�
 
 **`reason` ที่เป็นไปได้:** `Ok`, `InvalidRequest`, `UnknownFaction`, `AlreadyMember`, `NotEligible`, `RejoinCooldown`, `Insufficient`, `NotMember`, `NeedConfirm`, `MaxRank`, `NeedTalent`, `NeedContribution`, `StipendNotReady`, `NeedActivity`, `NotAccepted`, `InvalidQuantity`, `NotEnoughItems`, `Overflow`, `TooFar`, `NoCharacter` และเหตุผลจาก DataService
 
-## 12. การทดสอบ
+## 12. Karma ชื่อแดง และของตกเมื่อตาย (KarmaService, DeathService) — Issue #14
+
+**ไฟล์:** `Config/KarmaConfig.luau`, `Util/KarmaMath.luau` (pure), `Services/KarmaService.luau`, `Services/DeathService.luau`, `server/Util/Zone.luau`
+**ข้อมูลที่เซฟ:** `Karma.Value` และ `Karma.Bounty` ส่วนสถานะการต่อสู้ ดวล และถุงของ เป็น runtime ไม่ถูกเซฟ
+
+### ตัวเลข ([PROTOTYPE DEFAULT] ตามที่ทีมตกลง)
+| กติกา | ค่า |
+|---|---|
+| ชื่อแดง | Karma **ต่ำกว่า -30** |
+| ฆ่าคนบริสุทธิ์ (Murder) | Karma -10, ค่าหัว +100 |
+| ฆ่าคนชื่อแดง (Justice) | Karma +5 และค่าหัวของคนชื่อแดงถูกล้าง แต่ฆ่าคนเดิมซ้ำภายใน 10 นาทีไม่ได้ Karma |
+| ป้องกันตัว (ผู้ตายลงมือก่อนภายใน 60 วิ) / ดวลที่ยินยอม | ไม่มีผล |
+| เครดิตการฆ่า | ผู้เล่นที่ตีล่าสุดภายใน 15 วิก่อนตาย |
+| ค่าหัวสูง | ≥ 500 |
+| เสียของเมื่อตาย | 5% ปกติ / 15% ชื่อแดง / 25% ค่าหัวสูง |
+
+**ชื่อแดงยังใช้ตลาดมืดได้** ตามที่ทีมตกลง
+
+### เขตในฉาก (คนที่ 4 วาง Part ครอบพื้นที่แล้วติด tag)
+- **`SafeZone`:** ผู้เล่นตีผู้เล่นไม่ได้ ถ้าคนตีหรือคนโดนตีคนใดคนหนึ่งอยู่ในเขตก็ห้าม ยกเว้นดวลที่ยินยอม
+- **`RighteousTown`:** เมืองฝ่ายธรรมะ คนชื่อแดงที่เข้าเขตนี้จะเป็นเป้าของทหารยาม
+- **การตรวจเขต:** ใช้กล่องตามขนาดและการหมุนของ Part จะซ่อน Part ก็ได้ (Transparency 1, CanCollide false)
+
+### สำหรับระบบต่อสู้ (คนที่ 3)
+```lua
+local ok, reason = KarmaService:CanAttack(attacker, victim) -- ต้องเช็กก่อนทำดาเมจผู้เล่น→ผู้เล่น ("SafeZone" = ห้าม)
+KarmaService:ReportDamage(attacker, victim)                 -- เรียกหลังทำดาเมจสำเร็จทุกครั้ง
+KarmaService:SetConsensualDuel(a, b, true)                  -- ระบบดวลเรียกเมื่อทั้งสองยอมรับ / false เมื่อจบดวล
+```
+**AI ทหารยาม:** มีกฎและ API ให้แล้ว ส่วนตัว AI ยามเป็นงานของคนที่ 3
+- **ดึงรายชื่อเป้า:** `KarmaService:GetGuardTargets()` คืน `{ { Player, Town } }`
+- **ฟังสัญญาณ:** `RedNameEnteredTown(player, town)` และ `RedNameLeftTown(player)` ตรวจทุก 1 วินาที
+- **พันธมิตร:** ใช้ร่วมกับ `SectService:AreDefensiveAllies` ได้
+
+### ระบบอื่นให้ Karma
+`KarmaService:AddKarma(player, amount, transactionId?)` ให้จากงานฝ่ายธรรมะ (หรือติดลบจากงานฝ่ายมาร) จำนวนเต็ม ไม่เป็น 0 และ |amount| ≤ 1000
+
+### สำหรับ UI (คนที่ 5)
+- attribute บน `Player`: `Karma` (number), `Bounty` (number), `RedName` (boolean) ใช้แสดงสีชื่อหรือป้ายค่าหัว
+
+### การตาย (DeathService)
+- **ตรวจจับ:** ฟัง `Humanoid.Died` ของผู้เล่นทุกคนเอง
+- **เสียอะไร:** เฉพาะไอเทมที่**ซ้อนได้และไม่มี Uid** โดยเสีย `floor(จำนวนรวม × สัดส่วน)` ชิ้นต่อชนิด
+  - ตัวอย่าง: ข้าว 40 ถ้วย ตายแบบปกติเสีย 2 ถ้วย, มีน้อยกว่า 20 ถ้วยไม่เสียเลย
+- **ไม่เสีย:** สกิล คุณสมบัติ ขั้นพลัง เงิน ของชิ้นเดียว (อาวุธ/ชุดเกราะ) และของที่ใส่อยู่
+- **ดวลที่ยินยอม:** ไม่เสียอะไรเลย
+- **ถุงของ:** ของที่เสียกลายเป็นถุง (`Workspace.LootBags`) ที่จุดตาย มี ProximityPrompt "เก็บของ"
+  - **ตายจาก PvP:** คนฆ่าเก็บได้คนเดียวใน 30 วิแรก หลังจากนั้นใครก็เก็บได้
+  - **ตายจาก PvE:** เจ้าของเก็บคืนได้คนเดียว
+  - **ถุงหายไป:** ใน 120 วิ หรือเมื่อเก็บหมด
+  - **กระเป๋าไม่พอ:** เก็บได้เท่าที่ใส่ไหว ที่เหลืออยู่ในถุงต่อ
+  - **ไม่มีของซ้ำ:** เก็บได้ครั้งเดียว เพราะคำนวณและ commit ใน `DataService:Update` ครั้งเดียว
+  - **ข้อจำกัด:** ถ้าเซิร์ฟเวอร์ปิด ถุงที่ค้างอยู่จะหาย
+- **Signal ให้ระบบอื่นฟัง:** `DeathService.PlayerDied(victim, killer?, kind?, lostItems)`
+- **ยังไม่มีในงานนี้:** จุดเกิดใหม่และอาการบาดเจ็บหลังตาย เป็นงานของระบบชีวิต (คนที่ 2)
+
+## 13. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**
 - `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`
