@@ -622,6 +622,7 @@ LifeService.NeedsDepleted:Connect(function(player) end) -- หิว/หิว�
   - **ตัวคูณสถานที่:** Part ที่ติด tag `BodyTrainingSpot` ใช้ attribute `Multiplier` เช่น ค่ายทหารหมิง 1.5, ลานวัดพุทธ 1.5 ส่วนเขต `ForbiddenLand` = 4
 - **ระหว่างฝึกและหลังฝึก 5 วิ:** นับเป็นสถานะ `BodyTraining` หิว 3 / หิวน้ำ 4.5 ต่อนาที
 - **ระหว่างแบกหิน:** เดินช้าลงเหลือ 0.85 เท่า
+  - client (`CarryPropController`) แสดงก้อนหินระหว่างมือของผู้เล่นที่ `CarryingRock = true` ทุกคน (ผู้เล่นอื่นเห็นด้วย) หายเมื่อวาง/หล่น (#55)
 - **ฝึกไม่ได้เมื่อ:** ล้า (`Overtrained`), บาดเจ็บ (`Injured`), อยู่ในการต่อสู้ (`InCombat`), นั่งสมาธิอยู่ (`Meditating`) หรือหิว/หิวน้ำหมด (`TooHungry`)
 
 ### กล้ามเนื้อล้า (Overtraining)
@@ -674,6 +675,7 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
   - จ่ายเงินครั้งเดียวต่องาน (`CurrencyService:Add` พร้อม transactionId ของงานนั้น)
   - เพิ่ม `Counters.JobsCompleted` และ `Counters.Jobs_<Kind>`
   - งานแบกของให้ Body EXP ผ่าน `BodyService:GrantBodyExp`
+  - ลังสินค้า (`JobCrate`) เชื่อมไว้ระหว่างมือ ตรงกับท่าแบก (#55: เดิมลอยเหนือหัว)
 - **ไม่ได้อะไรเลยถ้า:** ยกเลิก (`JobCancel`), ตาย, ออกเกม, เกิน 180 วิ หรือมีสถานะอื่นมาแทน เช่น ต่อสู้
 - **สถานะ:** ระหว่างทำงานเป็น `Work` (หิว 2 / หิวน้ำ 3 ต่อนาที)
 - **สำหรับ UI:** attribute บน `Player`

@@ -110,12 +110,13 @@ local function attachProp(player: Player, job: ActiveJob)
 	end
 	local crate = Instance.new("Part")
 	crate.Name = "JobCrate"
-	crate.Size = Vector3.new(2, 2, 2)
+	crate.Size = Vector3.new(2.8, 2, 1.6) -- กว้างพอให้มือทั้งสองข้างจับข้างลัง
 	crate.Color = Color3.fromRGB(150, 110, 70)
 	crate.Material = Enum.Material.WoodPlanks
 	crate.CanCollide = false
 	crate.Massless = true
-	crate.CFrame = root.CFrame * CFrame.new(0, 2.5, 0)
+	-- ระหว่างมือ ตรงกับท่าแบก (Carry) ที่ถือของระดับเอว (#55: เดิมลอยเหนือหัว)
+	crate.CFrame = root.CFrame * CFrame.new(-0.15, -0.2, -1.1)
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = root
 	weld.Part1 = crate
