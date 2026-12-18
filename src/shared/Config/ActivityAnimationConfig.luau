@@ -34,7 +34,7 @@ local ActivityAnimationConfig = {}
 ActivityAnimationConfig.Clips = table.freeze({
 	Punch = clip({ AnimationId = "rbxassetid://92765249309165", Looped = false, OneShotSeconds = 1.6 }), -- ชกเสา
 	LiftWeights = clip({ AnimationId = "rbxassetid://140421957449599", Looped = true }), -- ยกน้ำหนัก
-	Carry = clip({ AnimationId = "rbxassetid://137857920691019", Looped = true }), -- แบกหิน / แบกลัง
+	Carry = clip({ AnimationId = "rbxassetid://130766039703598", Looped = true }), -- แบกหิน / แบกลัง แบบยืนกับที่ (#49: ท่าเดิมเดินไปข้างหน้าเอง)
 	Waterfall = clip({ AnimationId = "rbxassetid://111491539012570", Looped = true }), -- ยืนใต้น้ำตก
 	Rest = clip({ AnimationId = "rbxassetid://102247687929328", Looped = true }), -- นอนพัก
 	Gather = clip({ AnimationId = "rbxassetid://115417595081486", Looped = true }), -- เก็บสมุนไพร / จับสัตว์
