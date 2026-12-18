@@ -984,6 +984,15 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
 - **ก่อน #37 merge:** บรรทัด "ยศ · สำนัก" และป้ายเขตจะซ่อนไว้ แล้วขึ้นเองเมื่อ server ตั้ง attribute ให้
 - **ป้ายเหนือหัวตัวเอง:** ไม่แสดง (ตั้ง `KarmaUiController.NameTagShowSelf = true` ได้ตอนทดสอบคนเดียว)
 
+### HudData ผ่าน Rojo — Issue #41
+**ไฟล์:** `src/gui/ImmortalHUD/HudData.client.luau` → `StarterGui.ImmortalHUD.HudData` (LocalScript)
+
+- **Rojo ดูแลแค่สคริปต์นี้:** `default.project.json` ตั้ง `$ignoreUnknownInstances` ไว้ที่ `StarterGui` และ `ImmortalHUD` ส่วนอื่นของ HUD (Frame, สคริปต์อื่น, DeathScreen) ยังทำใน Studio และ Rojo ไม่ลบหรือแก้
+- **แก้ HudData ที่ repo เท่านั้น:** ถ้าแก้ใน Studio Rojo จะเขียนทับตอน sync
+- **แถว "กรรม" แสดงตลอด** แม้เป็น 0 (0 สีปกติ, บวกสีหยก, ลบสีแดง) แถว "ค่าหัว" ซ่อนเมื่อเป็น 0 ป้าย "ชื่อแดง" แสดงเมื่อ `RedName`
+- **place ที่ไม่มีหน้าตา HUD:** Rojo สร้าง `ImmortalHUD` เปล่าที่มีแค่ HudData สคริปต์จะ warn แล้วหยุด (ไม่ค้างรอ) และ `KarmaUiController` จะถือว่า HUD มีส่วน Karma แล้ว จึงไม่แสดงกล่องสำรอง
+- **แก้ `default.project.json` แล้วต้องรีสตาร์ท `rojo serve`** และกด Connect ใหม่ ถึงจะ sync mapping ใหม่
+
 ## 22. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**

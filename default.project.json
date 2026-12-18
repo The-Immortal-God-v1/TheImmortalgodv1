@@ -23,6 +23,17 @@
       }
     },
 
+    "StarterGui": {
+      "$ignoreUnknownInstances": true,
+      "ImmortalHUD": {
+        "$className": "ScreenGui",
+        "$ignoreUnknownInstances": true,
+        "HudData": {
+          "$path": "src/gui/ImmortalHUD/HudData.client.luau"
+        }
+      }
+    },
+
     "Workspace": {
       "$properties": {
         "FilteringEnabled": true
