@@ -649,7 +649,7 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
 ```
 
 ### สำหรับ HUD (คนที่ 5)
-- attribute บน `Player`: `BodyRealm`, `BodyStage`, `BodyExp`, `BodyExpRequired`, `OvertrainedUntil`, `CarryingRock`, `WaterfallTraining`, `BodyTrainResult`
+- attribute บน `Player`: `BodyRealm`, `BodyStage`, `BodyExp`, `BodyExpRequired`, `OvertrainedUntil`, `WaterfallTraining`, `BodyTrainResult` (`CarryingRock` เลิกใช้แล้ว #59)
   - `BodyTrainResult` เป็นผลล่าสุด เช่น `"Ok:+3"`, `"Overtrained"`, `"Cooldown"`
 - **ชื่อขั้น:** `GameIds.realmLabel("Body", realm, stage)`
 
