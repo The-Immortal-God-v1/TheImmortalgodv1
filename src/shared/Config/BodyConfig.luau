@@ -23,7 +23,7 @@ BodyConfig.Stations = table.freeze({
 		Tag = "Body_PunchPost",
 		ActionText = "ชกเสาไม้",
 		Exp = 1,
-		Stamina = 5, -- [เสนอ]
+		Stamina = 10, -- #57 (เดิม 5)
 		CooldownSeconds = 1, -- [เสนอ]
 	}),
 	LiftWeights = table.freeze({
@@ -31,7 +31,7 @@ BodyConfig.Stations = table.freeze({
 		Tag = "Body_LiftWeights",
 		ActionText = "ยกน้ำหนัก",
 		Exp = 3,
-		Stamina = 12, -- [เสนอ]
+		Stamina = 20, -- #57 (เดิม 12)
 		CooldownSeconds = 2.5, -- [เสนอ]
 	}),
 	RockPickup = table.freeze({
@@ -39,7 +39,7 @@ BodyConfig.Stations = table.freeze({
 		Tag = "Body_RockPickup",
 		ActionText = "แบกหิน",
 		Exp = 0,
-		Stamina = 15, -- [เสนอ]
+		Stamina = 25, -- #57 (เดิม 15)
 		CooldownSeconds = 2,
 	}),
 	RockDrop = table.freeze({
@@ -55,7 +55,7 @@ BodyConfig.Stations = table.freeze({
 		Tag = "Body_Waterfall", -- Part ครอบพื้นที่ใต้น้ำตก
 		ActionText = "ฝึกใต้น้ำตก",
 		Exp = 12, -- ต่อรอบ
-		Stamina = 0.3, -- ต่อวินาที (ฝึกกายพื้นฐาน)
+		Stamina = 1, -- ต่อวินาที (ฝึกกายพื้นฐาน) #57 (เดิม 0.3)
 		CooldownSeconds = 1,
 	}),
 })

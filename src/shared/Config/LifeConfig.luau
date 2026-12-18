@@ -34,10 +34,11 @@ LifeConfig.TrainingPenaltyMultiplier = 0.5 -- [เสนอ]
 -- Stamina: สูงสุด = Base + PerBodyIndex × ดัชนีกายา (ดัชนี = (Realm-1)×9 + Stage, มนุษย์ = 0)
 LifeConfig.StaminaBase = 100
 LifeConfig.StaminaPerBodyIndex = 3
--- ฟื้นต่อวินาทีตามสถานะ (สถานะที่ไม่อยู่ในตาราง = ไม่ฟื้น) [เสนอ]
+-- ฟื้นต่อวินาทีตามสถานะ (สถานะที่ไม่อยู่ในตาราง = ไม่ฟื้น)
+-- #57: Idle 8 -> 4, Walking 5 -> 2 ให้ฝึก 10–15 ครั้งแล้วต้องพัก (Rest คงเดิม)
 LifeConfig.StaminaRegenPerSecond = table.freeze({
-	Idle = 8,
-	Walking = 5,
+	Idle = 4,
+	Walking = 2,
 	Rest = 20,
 	Meditation = 5,
 })

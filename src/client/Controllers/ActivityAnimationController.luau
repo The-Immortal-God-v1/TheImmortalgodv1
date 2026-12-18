@@ -9,6 +9,7 @@
 -- ท่าตอนกด E (อ่านจากชื่อ ProximityPrompt ที่ server สร้าง + tag ของจุด):
 --   กดค้าง (HoldDuration > 0) -> เล่นระหว่างค้าง หยุดเมื่อปล่อย / ทำเสร็จ / เดินออก
 --   กดครั้งเดียว              -> เล่น OneShotSeconds แล้วหยุด (ชกเสา, ปรุงยา)
+--   ก่อนเล่นท่าจะหันหน้าเข้าหาจุด (ชกเสาขยับไปยืนห่างเสา StandDistance ให้หมัดถึงเสา)
 -- ท่ากระบี่ / ต่อสู้ / นั่งสมาธิ ไม่อยู่ที่นี่ (Issue #8)
 -- ProximityPromptService ยิง event ใน client ของคนที่กดเท่านั้น คนอื่นเห็นท่าผ่านการ replicate ของ Animator ตามปกติ
 
@@ -80,6 +81,10 @@ local function play(id: ClipId, priority: Enum.AnimationPriority, forceLoop: boo
 	track.Looped = forceLoop or def.Looped
 	if not track.IsPlaying then
 		track:Play(FADE, 1, def.Speed or 1)
+	end
+	-- ท่าครั้งเดียวเริ่มกลางคลิปได้ (กดซ้ำก็เริ่มใหม่จากจุดนี้)
+	if def.StartSeconds and not forceLoop then
+		track.TimePosition = def.StartSeconds
 	end
 end
 
@@ -174,6 +179,76 @@ local function startAction(id: ClipId, seconds: number?, holding: boolean)
 	end
 end
 
+-- หันหน้าเข้าหาจุด (และขยับไปยืนห่าง StandDistance ถ้าตั้งไว้) ก่อนเล่นท่าตอนกด E (#53)
+-- ตัวละครเป็นของ client อยู่แล้ว ขยับแค่ไม่กี่ stud และ server ยังตรวจระยะจากจุดเหมือนเดิม
+local function faceStation(prompt: ProximityPrompt, id: ClipId)
+	local part = prompt.Parent
+	local character = localPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if part == nil or not part:IsA("BasePart") or root == nil or not root:IsA("BasePart") then
+		return
+	end
+	local def = (ActivityAnimationConfig.Clips :: any)[id] :: ActivityAnimationConfig.ClipDef
+	local target = part.Position
+	local pos = root.Position
+	local away = Vector3.new(pos.X - target.X, 0, pos.Z - target.Z)
+	if away.Magnitude < 0.05 then
+		away = -root.CFrame.LookVector * Vector3.new(1, 0, 1)
+		if away.Magnitude < 0.05 then
+			return
+		end
+	end
+	local stand = if def.StandDistance
+		then Vector3.new(target.X, pos.Y, target.Z) + away.Unit * def.StandDistance
+		else pos
+	root.CFrame = CFrame.lookAt(stand, Vector3.new(target.X, stand.Y, target.Z))
+	root.AssemblyLinearVelocity = Vector3.zero
+end
+
+-- ---------------------------------------------------------------- ท่าอยู่กับที่ (#53)
+-- ท่าจาก AI บางท่าก้าวตัวไปมา (ลำตัวเลื่อนห่าง HumanoidRootPart สูงสุด ~1.8 stud)
+-- ระหว่างที่ตัวละครเล่นท่าในตารางนี้ ตัดการเลื่อนแนวนอนของ joint Root ทิ้งทุกเฟรม
+-- (เก็บการหมุน/บิดตัวและขึ้นลงไว้ เช่น ย่อตัวเก็บของ) ทำให้ทุกตัวละครในเครื่องนี้ ผู้เล่นอื่นจึงเห็นอยู่กับที่ด้วย
+
+local activityAnimationIds: { [string]: boolean } = {}
+for _, def in ActivityAnimationConfig.Clips do
+	if def.AnimationId ~= "" then
+		activityAnimationIds[def.AnimationId] = true
+	end
+end
+
+local function isPlayingActivity(characterAnimator: Animator): boolean
+	for _, track in characterAnimator:GetPlayingAnimationTracks() do
+		local animation = track.Animation
+		if animation and activityAnimationIds[animation.AnimationId] then
+			return true
+		end
+	end
+	return false
+end
+
+-- เรียกใน PreSimulation: Animator ตั้ง Motor6D.Transform ไว้แล้ว ค่าที่ตั้งตรงนี้จะทับของเฟรมนี้
+-- joint Root ของ R15 อาจเป็น Motor6D (rig แบบเดิม) หรือ AnimationConstraint (rig แบบใหม่) ทั้งคู่มี Transform
+local function lockRootMotion()
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local lowerTorso = character and character:FindFirstChild("LowerTorso")
+		local rootJoint = lowerTorso and lowerTorso:FindFirstChild("Root")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local characterAnimator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+		if
+			rootJoint
+			and (rootJoint:IsA("Motor6D") or rootJoint:IsA("AnimationConstraint"))
+			and characterAnimator
+			and isPlayingActivity(characterAnimator)
+		then
+			local joint = rootJoint :: any
+			local transform: CFrame = joint.Transform
+			joint.Transform = CFrame.new(0, transform.Y, 0) * transform.Rotation
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- ตัวละคร
 
 local function onCharacter(character: Model)
@@ -208,6 +283,7 @@ function ActivityAnimationController.Start(_self: any)
 		end
 		local id = clipForPrompt(prompt)
 		if id then
+			faceStation(prompt, id)
 			startAction(id, nil, true)
 		end
 	end)
@@ -229,6 +305,7 @@ function ActivityAnimationController.Start(_self: any)
 		end
 		local def = (ActivityAnimationConfig.Clips :: any)[id] :: ActivityAnimationConfig.ClipDef
 		if def.OneShotSeconds then
+			faceStation(prompt, id)
 			startAction(id, def.OneShotSeconds, false)
 		elseif actionClip == id then
 			-- กดค้างจนเสร็จ: ปล่อยท่าต่ออีกนิดให้ดูจบสวย
@@ -255,6 +332,9 @@ function ActivityAnimationController.Start(_self: any)
 			end
 		end
 	end)
+
+	-- ท่าอยู่กับที่ ไม่ก้าวเดินเอง
+	RunService.PreSimulation:Connect(lockRootMotion)
 end
 
 return ActivityAnimationController

@@ -20,9 +20,13 @@ export type ClipId =
 export type ClipDef = {
 	AnimationId: string,
 	Looped: boolean,
-	-- ท่าครั้งเดียว (กด E ไม่ต้องค้าง): เล่นนานเท่านี้แล้วหยุด
+	-- ท่าครั้งเดียว (กด E ไม่ต้องค้าง): เล่นนานเท่านี้แล้วหยุด (วินาทีจริง)
 	OneShotSeconds: number?,
 	Speed: number?,
+	-- ท่าครั้งเดียว: เริ่มเล่นที่วินาทีนี้ของคลิป (ข้ามช่วงยืนเฉยต้นคลิป) (#53)
+	StartSeconds: number?,
+	-- ท่าตอนกด E: ขยับไปยืนห่างจุดเท่านี้ (นับจากกลาง Part) ให้หมัด/เครื่องมือถึงจุดพอดี; nil = แค่หันหน้า (#53)
+	StandDistance: number?,
 }
 
 local function clip(def: ClipDef): ClipDef
@@ -32,7 +36,16 @@ end
 local ActivityAnimationConfig = {}
 
 ActivityAnimationConfig.Clips = table.freeze({
-	Punch = clip({ AnimationId = "rbxassetid://92765249309165", Looped = false, OneShotSeconds = 1.6 }), -- ชกเสา
+	-- ชกเสา (#53): ท่าการ์ดหมัด + ชกต่อเนื่องช่วง 0.8–2.4 วิของคลิป -> เริ่ม 0.7 วิ เร็ว 1.2 เท่า เล่น 1.5 วิจริง
+	-- หมัดยื่นไปข้างหน้า 2.1–3.6 stud แนวกลางตัว -> ยืนห่างกลางเสา 3 stud หันหน้าเข้าเสา
+	Punch = clip({
+		AnimationId = "rbxassetid://81246627925747",
+		Looped = false,
+		OneShotSeconds = 1.5,
+		Speed = 1.2,
+		StartSeconds = 0.7,
+		StandDistance = 3,
+	}),
 	LiftWeights = clip({ AnimationId = "rbxassetid://140421957449599", Looped = true }), -- ยกน้ำหนัก
 	Carry = clip({ AnimationId = "rbxassetid://130766039703598", Looped = true }), -- แบกหิน / แบกลัง แบบยืนกับที่ (#49: ท่าเดิมเดินไปข้างหน้าเอง)
 	Waterfall = clip({ AnimationId = "rbxassetid://111491539012570", Looped = true }), -- ยืนใต้น้ำตก
