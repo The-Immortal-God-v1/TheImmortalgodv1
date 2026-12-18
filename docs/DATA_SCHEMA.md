@@ -1006,6 +1006,32 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
 - **place ที่ไม่มีหน้าตา HUD:** Rojo สร้าง `ImmortalHUD` เปล่าที่มีแค่ HudData สคริปต์จะ warn แล้วหยุด (ไม่ค้างรอ) และ `KarmaUiController` จะถือว่า HUD มีส่วน Karma แล้ว จึงไม่แสดงกล่องสำรอง
 - **แก้ `default.project.json` แล้วต้องรีสตาร์ท `rojo serve`** และกด Connect ใหม่ ถึงจะ sync mapping ใหม่
 
+### ท่าของระบบคนที่ 2 (ฝั่ง client) — Issue #45
+**ไฟล์:** `src/shared/Config/ActivityAnimationConfig.luau` (ตาราง Animation ID) และ `src/client/Controllers/ActivityAnimationController.luau`
+
+- **ท่า:** R15 สร้างด้วย AI ของ Roblox Studio อัปโหลดในกลุ่มเจ้าของเกม จึงเล่นได้ในเกมจริง
+  - **เปลี่ยนท่า:** ใส่ ID ใหม่ใน config ได้ (ต้องเป็นของกลุ่มเจ้าของเกม) ใส่ `""` = ไม่เล่นท่านั้น
+- **ท่าค้างตามสถานะ** (เรียงตามความสำคัญ, priority `Action`):
+
+| ท่า | เล่นเมื่อ |
+|---|---|
+| `Rest` นอนพัก | `Resting = true` |
+| `Carry` แบกหิน / แบกลัง | `CarryingRock = true` หรือ `JobKind = "Delivery"` |
+| `Waterfall` ยืนใต้น้ำตก | `WaterfallTraining = true` |
+| `Fishing` ตกปลา | `FishingState` มีค่า |
+
+- **ท่าตอนกด E** (priority `Action2` ทับท่าค้าง) อ่านจากชื่อ ProximityPrompt ที่ server สร้าง:
+
+| Prompt | ท่า |
+|---|---|
+| `BodyTrainingPrompt` ที่ `Body_PunchPost` / `Body_LiftWeights` | `Punch` (ครั้งเดียว 1.6 วิ) / `LiftWeights` |
+| `GatherPrompt` ตามชนิดจุด Herb / Ore / Wood | `Gather` / `Mine` / `Chop` |
+| `CookPrompt` / `ForgePrompt` / `CatchPrompt` | `Cook` / `Forge` / `Gather` |
+| `AlchemyPrompt` | `Alchemy` (ครั้งเดียว 2.5 วิ) |
+
+- กดค้าง = เล่นระหว่างค้าง หยุดเมื่อปล่อย, ทำเสร็จ หรือเดินออก (เร็วเกิน 3 stud/วิ)
+- **ไม่รวม** ท่ากระบี่ / ต่อสู้ / นั่งสมาธิ (Issue #8)
+
 ## 22. การทดสอบ
 
 **ตรวจได้โดยไม่ต้องเปิด Studio**
