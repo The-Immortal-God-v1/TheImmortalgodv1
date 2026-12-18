@@ -1024,11 +1024,14 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
 
 | Prompt | ท่า |
 |---|---|
-| `BodyTrainingPrompt` ที่ `Body_PunchPost` / `Body_LiftWeights` | `Punch` (ครั้งเดียว 1.6 วิ) / `LiftWeights` |
+| `BodyTrainingPrompt` ที่ `Body_PunchPost` / `Body_LiftWeights` | `Punch` (ครั้งเดียว 1.5 วิ เริ่มที่ช่วงชกของคลิป) / `LiftWeights` |
 | `GatherPrompt` ตามชนิดจุด Herb / Ore / Wood | `Gather` / `Mine` / `Chop` |
 | `CookPrompt` / `ForgePrompt` / `CatchPrompt` | `Cook` / `Forge` / `Gather` |
 | `AlchemyPrompt` | `Alchemy` (ครั้งเดียว 2.5 วิ) |
 
+- **ท่าครั้งเดียว** ตั้ง `StartSeconds` ให้เริ่มกลางคลิปได้ (ข้ามช่วงยืนเฉยต้นคลิป) และ `Speed` ปรับความเร็ว (#53)
+- **หันเข้าหาจุด:** กด E แล้วตัวละครหันหน้าเข้าหาจุดก่อนเล่นท่า ถ้าตั้ง `StandDistance` จะขยับไปยืนห่างกลางจุดเท่านั้นด้วย (ชกเสา = 3 stud ให้หมัดถึงเสา) (#53)
+- **ท่าอยู่กับที่:** ระหว่างตัวละครเล่นท่าในตารางนี้ client ตัดการเลื่อนแนวนอนของ joint `Root` ทุกเฟรม (`PreSimulation`) ท่าจาก AI ที่ก้าวเท้าจึงไม่เดินเอง แต่ยังบิดตัว/ย่อตัวได้ ทำกับตัวละครทุกคนในเครื่อง ผู้เล่นอื่นจึงเห็นอยู่กับที่ด้วย (รองรับ joint ทั้ง `Motor6D` และ `AnimationConstraint`) (#53)
 - กดค้าง = เล่นระหว่างค้าง หยุดเมื่อปล่อย, ทำเสร็จ หรือเดินออก (เร็วเกิน 3 stud/วิ)
 - **ไม่รวม** ท่ากระบี่ / ต่อสู้ / นั่งสมาธิ (Issue #8)
 
