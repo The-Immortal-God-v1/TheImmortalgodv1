@@ -676,6 +676,7 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
   - จ่ายเงินครั้งเดียวต่องาน (`CurrencyService:Add` พร้อม transactionId ของงานนั้น)
   - เพิ่ม `Counters.JobsCompleted` และ `Counters.Jobs_<Kind>`
   - งานแบกของให้ Body EXP ผ่าน `BodyService:GrantBodyExp`
+  - ลังสินค้า (`JobCrate`) เชื่อมไว้ระหว่างมือ ตรงกับท่าแบก (#55: เดิมลอยเหนือหัว)
 - **ไม่ได้อะไรเลยถ้า:** ยกเลิก (`JobCancel`), ตาย, ออกเกม, เกิน 180 วิ หรือมีสถานะอื่นมาแทน เช่น ต่อสู้
 - **สถานะ:** ระหว่างทำงานเป็น `Work` (หิว 2 / หิวน้ำ 3 ต่อนาที)
 - **สำหรับ UI:** attribute บน `Player`
