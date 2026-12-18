@@ -624,7 +624,6 @@ LifeService.NeedsDepleted:Connect(function(player) end) -- หิว/หิว�
   - **ตัวคูณสถานที่:** Part ที่ติด tag `BodyTrainingSpot` ใช้ attribute `Multiplier` เช่น ค่ายทหารหมิง 1.5, ลานวัดพุทธ 1.5 ส่วนเขต `ForbiddenLand` = 4
 - **ระหว่างฝึกและหลังฝึก 5 วิ:** นับเป็นสถานะ `BodyTraining` หิว 3 / หิวน้ำ 4.5 ต่อนาที
 - **ระหว่างแบกหิน:** เดินช้าลงเหลือ 0.85 เท่า
-  - client (`CarryPropController`) แสดงก้อนหินระหว่างมือของผู้เล่นที่ `CarryingRock = true` ทุกคน (ผู้เล่นอื่นเห็นด้วย) หายเมื่อวาง/หล่น (#55)
 - **ฝึกไม่ได้เมื่อ:** ล้า (`Overtrained`), บาดเจ็บ (`Injured`), อยู่ในการต่อสู้ (`InCombat`), นั่งสมาธิอยู่ (`Meditating`) หรือหิว/หิวน้ำหมด (`TooHungry`)
 
 ### กล้ามเนื้อล้า (Overtraining)
