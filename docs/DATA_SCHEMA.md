@@ -938,8 +938,9 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
 **ไฟล์:** `src/client/Controllers/NpcInteractionController.luau` (ฝั่ง client อย่างเดียว ไม่แก้ server)
 
 ### การทำงาน
-- **ปุ่มพูดคุย:** client สร้าง ProximityPrompt **"พูดคุย"** (กด E ภายใน 10 stud) ที่ทุกจุดที่ติด tag `Shop_*`, `CurrencyExchangePoint`, `BlackMarket`, `Sect_*`
+- **ปุ่มพูดคุย:** client สร้าง ProximityPrompt **"พูดคุย"** (กด E ภายใน 6 stud — สั้นกว่าระยะห่างของ NPC ที่ยืนเรียงกัน) ที่ทุกจุดที่ติด tag `Shop_*`, `CurrencyExchangePoint`, `BlackMarket`, `Sect_*`
   - ถ้า tag ติดที่ Model จะใช้ `PrimaryPart`
+  - รองรับ StreamingEnabled: ตรวจซ้ำทุก 2 วิ เพราะ Model มาถึงก่อนชิ้นส่วน และชิ้นส่วนถูกสร้างใหม่เมื่อ stream กลับเข้ามา
 - **การเปิด/ปิดหน้าต่าง:** กดแล้วเปิดหน้าต่างตามชนิด NPC และปิดเองเมื่อเดินห่างเกิน 14 stud หรือกดปุ่ม ✕
 - **อัปเดตอัตโนมัติ:** หน้าต่างรีเฟรชเองเมื่อ `Currency` / `Inventory` / `Talent` / `Sect` เปลี่ยน (ผ่าน `DataController`)
 - **กันกดซ้ำ:** ระหว่างรอคำตอบจาก server ปุ่มอื่นจะยังไม่ส่งคำขอ
@@ -957,6 +958,13 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
 
 - **API ให้ระบบอื่นฝั่ง client:** `NpcInteractionController:Open(kind, arg, title, anchor)` / `Close()` / `IsOpen()`
 - **สำหรับคนที่ 5:** หน้าตาเป็นแบบพื้นฐาน เปลี่ยนหน้าตาได้เลยโดยใช้ Remote เดิม เพราะ server ตรวจทุกอย่างอยู่แล้ว
+
+### ปุ่มเมนูบน HUD — Issue #36
+- **ทีมตกลงแล้ว:** หน้าต่างร้านค้า / ตลาดมืด / หลอมยา-คราฟต์ **เปิดด้วยการเดินไปกด E ที่ NPC หรือเตาเท่านั้น** ไม่ได้เปิดจากเมนูข้างจอ
+- **`src/client/Controllers/HudMenuController.luau`:** ตอนเข้าเกมจะซ่อนปุ่ม `Shop`, `Black`, `Craft` ใน `ImmortalHUD.HUD.Menu` แล้วเลื่อนปุ่มที่เหลือให้ชิดกัน
+  - ถ้า HUD ไม่มีปุ่ม 3 ปุ่มนี้อยู่แล้ว (HUD เวอร์ชันใหม่) จะไม่ขยับปุ่มอะไรเลย
+  - ไม่แก้สคริปต์ HUD ใน Studio และถ้าไม่มี `ImmortalHUD` จะไม่ทำอะไร
+- **สำหรับคนที่ 5:** ถ้าทำ HUD ใหม่ ไม่ต้องใส่ปุ่ม 3 ปุ่มนี้ (หรือตั้งชื่อปุ่มตามเดิม controller จะซ่อนให้เอง)
 
 ## 22. การทดสอบ
 
