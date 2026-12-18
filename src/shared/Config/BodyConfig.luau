@@ -4,7 +4,7 @@
 -- ตัวเลข = [PROTOTYPE DEFAULT] ตาม FULL_PROTOTYPE_PROMPT หัวข้อ 7, 9 (ค่าที่ Prompt ไม่ได้ระบุ มีป้าย [เสนอ])
 -- ชื่อขอบเขตกายาอยู่ใน GameIds.BodyRealmNames (หลอมเนื้อ … กายาอมตะ)
 
-export type StationKind = "PunchPost" | "LiftWeights" | "RockPickup" | "RockDrop" | "Waterfall"
+export type StationKind = "PunchPost" | "LiftWeights" | "RockPickup" | "Waterfall"
 
 export type StationDef = {
 	Kind: StationKind,
@@ -13,6 +13,7 @@ export type StationDef = {
 	Exp: number, -- Body EXP ฐานต่อครั้ง (น้ำตก = ต่อรอบ)
 	Stamina: number, -- Stamina ที่ใช้ต่อครั้ง (น้ำตก = ต่อวินาที)
 	CooldownSeconds: number,
+	HoldSeconds: number?, -- กด E ค้างกี่วินาที (ไม่ใส่ = กดครั้งเดียว)
 }
 
 local BodyConfig = {}
@@ -33,22 +34,17 @@ BodyConfig.Stations = table.freeze({
 		Exp = 3,
 		Stamina = 12, -- [เสนอ]
 		CooldownSeconds = 2.5, -- [เสนอ]
+		HoldSeconds = 1,
 	}),
+	-- ยกหินอยู่กับที่ เหมือนยกน้ำหนักแต่หนักกว่า (#59: เลิกแบกหินไปวางที่จุดวางหิน)
 	RockPickup = table.freeze({
 		Kind = "RockPickup",
 		Tag = "Body_RockPickup",
-		ActionText = "แบกหิน",
-		Exp = 0,
-		Stamina = 15, -- [เสนอ]
-		CooldownSeconds = 2,
-	}),
-	RockDrop = table.freeze({
-		Kind = "RockDrop",
-		Tag = "Body_RockDrop",
-		ActionText = "วางหิน",
-		Exp = 5, -- ได้ตอนวางหินถึงจุดหมาย
-		Stamina = 0,
-		CooldownSeconds = 1,
+		ActionText = "ยกหิน",
+		Exp = 5,
+		Stamina = 25, -- #57 (เดิม 15)
+		CooldownSeconds = 2.5,
+		HoldSeconds = 1.5,
 	}),
 	Waterfall = table.freeze({
 		Kind = "Waterfall",
@@ -62,11 +58,6 @@ BodyConfig.Stations = table.freeze({
 
 -- ต้องยืนห่างจุดฝึกไม่เกินกี่ stud
 BodyConfig.StationMaxDistance = 10
-
--- แบกหินวิ่ง: ต้องวางห่างจุดยกอย่างน้อยกี่ stud และภายในกี่วินาที ระหว่างแบกเดินช้าลง [เสนอ]
-BodyConfig.RockMinDistance = 20
-BodyConfig.RockMaxCarrySeconds = 90
-BodyConfig.RockCarrySpeedMultiplier = 0.85
 
 -- น้ำตก: ได้ EXP ทุกกี่วินาที
 BodyConfig.WaterfallTickSeconds = 10

@@ -2,13 +2,13 @@
 -- BodyService: ฝึกร่างกาย (จุดฝึก 4 แบบ), กล้ามเนื้อล้า, ทะลวงขั้นกายา และโบนัส Max HP
 --
 -- จุดฝึกในฉาก (คนที่ 4 วาง Part แล้วติด tag) server สร้าง ProximityPrompt ให้เอง:
---   Body_PunchPost ชกเสาไม้ / Body_LiftWeights ยกน้ำหนัก / Body_RockPickup → Body_RockDrop แบกหินวิ่ง
+--   Body_PunchPost ชกเสาไม้ / Body_LiftWeights ยกน้ำหนัก / Body_RockPickup ยกหิน (กดค้าง อยู่กับที่ #59)
 --   Body_Waterfall (Part ครอบพื้นที่ใต้น้ำตก) ฝึกต่อเนื่อง
 -- ระบบอื่นใช้:
 --   BodyService:GrantBodyExp(player, 5, "job:delivery")  -- แบกของส่ง/ขุดแร่ (มีเพดานต่อนาที)
 --   BodyService:IsOvertrained(player)
 -- HUD อ่าน attribute บน Player: BodyRealm, BodyStage, BodyExp, BodyExpRequired, OvertrainedUntil,
---   CarryingRock, WaterfallTraining, BodyTrainResult (ผลล่าสุด เช่น "Ok:+3" / "Overtrained")
+--   WaterfallTraining, BodyTrainResult (ผลล่าสุด เช่น "Ok:+3" / "Overtrained")
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -30,7 +30,6 @@ type StationKind = BodyConfig.StationKind
 type State = {
 	LastAction: { [string]: number }, -- os.clock() ต่อประเภทจุดฝึก
 	ActivityUntil: number, -- os.clock() ที่สถานะ BodyTraining หมด
-	Carrying: { Since: number, From: Vector3 }?,
 	Waterfall: BasePart?,
 	NextWaterfallAt: number,
 	ExternalWindowStart: number,
@@ -130,7 +129,6 @@ local function publish(player: Player, state: State)
 		player:SetAttribute("BodyExpRequired", CultivationMath.requiredExp(body.Realm, math.max(body.Stage, 1)))
 	end
 	player:SetAttribute("OvertrainedUntil", overtrainedUntil(player))
-	player:SetAttribute("CarryingRock", state.Carrying ~= nil)
 	player:SetAttribute("WaterfallTraining", state.Waterfall ~= nil)
 end
 
@@ -177,14 +175,6 @@ end
 local function stopWaterfall(player: Player, state: State)
 	if state.Waterfall then
 		state.Waterfall = nil
-		publish(player, state)
-	end
-end
-
-local function dropRock(player: Player, state: State)
-	if state.Carrying then
-		state.Carrying = nil
-		LifeService:SetSpeedModifier(player, "CarryingRock", nil)
 		publish(player, state)
 	end
 end
@@ -252,27 +242,6 @@ function BodyService.UseStation(_self: any, player: Player, kind: StationKind, s
 		return false, "Cooldown", 0
 	end
 
-	-- วางหินไม่ต้องผ่านเงื่อนไขฝึก (กันหินค้างตอนหิว/ล้า)
-	if kind == "RockDrop" then
-		local carrying = state.Carrying
-		if carrying == nil then
-			return false, "NotCarrying", 0
-		end
-		state.LastAction[kind] = os.clock()
-		if os.clock() - carrying.Since > BodyConfig.RockMaxCarrySeconds then
-			dropRock(player, state)
-			return false, "TooSlow", 0
-		end
-		if (root.Position - carrying.From).Magnitude < BodyConfig.RockMinDistance then
-			return false, "TooClose", 0
-		end
-		dropRock(player, state)
-		local exp = expFor(player, def.Exp)
-		grantExp(player, state, exp)
-		holdTrainingActivity(player, state)
-		return true, "Ok", exp
-	end
-
 	local ok, reason = canTrain(player, state)
 	if not ok then
 		return false, reason, 0
@@ -291,21 +260,7 @@ function BodyService.UseStation(_self: any, player: Player, kind: StationKind, s
 		return true, "Started", 0
 	end
 
-	if kind == "RockPickup" then
-		if state.Carrying then
-			return false, "AlreadyCarrying", 0
-		end
-		if not payStamina(player, state, def.Stamina) then
-			return false, "Overtrained", 0
-		end
-		state.Carrying = { Since = os.clock(), From = root.Position }
-		LifeService:SetSpeedModifier(player, "CarryingRock", BodyConfig.RockCarrySpeedMultiplier)
-		holdTrainingActivity(player, state)
-		publish(player, state)
-		return true, "PickedUp", 0
-	end
-
-	-- ชกเสา / ยกน้ำหนัก
+	-- ชกเสา / ยกน้ำหนัก / ยกหิน
 	if not payStamina(player, state, def.Stamina) then
 		return false, "Overtrained", 0
 	end
@@ -324,7 +279,7 @@ local function setupStation(kind: StationKind, def: BodyConfig.StationDef, part:
 	prompt.ActionText = def.ActionText
 	prompt.ObjectText = "ฝึกร่างกาย"
 	prompt.MaxActivationDistance = BodyConfig.StationMaxDistance
-	prompt.HoldDuration = if kind == "LiftWeights" then 1 else 0
+	prompt.HoldDuration = def.HoldSeconds or 0
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = part
 	prompt.Triggered:Connect(function(player: Player)
@@ -455,7 +410,6 @@ local function onProfileLoaded(player: Player)
 	local state: State = {
 		LastAction = {},
 		ActivityUntil = 0,
-		Carrying = nil,
 		Waterfall = nil,
 		NextWaterfallAt = 0,
 		ExternalWindowStart = os.clock(),
@@ -508,16 +462,6 @@ local function tickPlayer(player: Player, state: State, dt: number)
 		end
 	end
 
-	-- แบกหินนานเกิน = หินหล่น
-	local carrying = state.Carrying
-	if carrying then
-		if humanoidOf(player) == nil or os.clock() - carrying.Since > BodyConfig.RockMaxCarrySeconds then
-			dropRock(player, state)
-		else
-			holdTrainingActivity(player, state)
-		end
-	end
-
 	-- หมดช่วงฝึก: คืนสถานะให้ LifeService ตรวจเอง
 	if os.clock() > state.ActivityUntil and LifeService:GetActivity(player) == "BodyTraining" then
 		LifeService:SetActivity(player, nil)
@@ -540,7 +484,6 @@ function BodyService.Start(self: any)
 			character:WaitForChild("Humanoid", 10)
 			local state = states[player]
 			if state then
-				dropRock(player, state)
 				stopWaterfall(player, state)
 			end
 			applyMaxHealth(player)

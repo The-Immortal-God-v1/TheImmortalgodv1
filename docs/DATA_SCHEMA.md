@@ -614,14 +614,13 @@ LifeService.NeedsDepleted:Connect(function(player) end) -- หิว/หิว�
 |---|---|---|---|---|
 | `Body_PunchPost` | ชกเสาไม้ | 1 | 5 | 1 วิ |
 | `Body_LiftWeights` | ยกน้ำหนัก (กดค้าง 1 วิ) | 3 | 12 | 2.5 วิ |
-| `Body_RockPickup` → `Body_RockDrop` | แบกหินวิ่ง: ยกที่จุด A แล้ววางที่จุด B ห่างอย่างน้อย 20 stud ภายใน 90 วิ | 5 (ตอนวาง) | 15 (ตอนยก) | — |
+| `Body_RockPickup` | ยกหิน (กดค้าง 1.5 วิ) อยู่กับที่ ท่าเดียวกับยกน้ำหนักพร้อมก้อนหินในมือ (#59: เลิกแบกไปวาง ไม่มีจุดวางหินแล้ว) | 5 | 25 | 2.5 วิ |
 | `Body_Waterfall` (Part ครอบพื้นที่) | ฝึกใต้น้ำตก กดเริ่ม/หยุด ต้องยืนอยู่ในเขต | 12 ต่อ 10 วิ | 0.3 ต่อวินาที | — |
 
 - **Body EXP:** `ฐาน × ค่าเฉลี่ยตัวคูณ (กระดูก, ร่างกาย) × ตัวคูณสถานที่ × ประสิทธิภาพจากความหิว`
   - **ตัวคูณคุณสมบัติ:** ระดับ 0–4 = 0.5/1/1.5/2/3 ค่าเดียวกับสายปราณ
   - **ตัวคูณสถานที่:** Part ที่ติด tag `BodyTrainingSpot` ใช้ attribute `Multiplier` เช่น ค่ายทหารหมิง 1.5, ลานวัดพุทธ 1.5 ส่วนเขต `ForbiddenLand` = 4
 - **ระหว่างฝึกและหลังฝึก 5 วิ:** นับเป็นสถานะ `BodyTraining` หิว 3 / หิวน้ำ 4.5 ต่อนาที
-- **ระหว่างแบกหิน:** เดินช้าลงเหลือ 0.85 เท่า
 - **ฝึกไม่ได้เมื่อ:** ล้า (`Overtrained`), บาดเจ็บ (`Injured`), อยู่ในการต่อสู้ (`InCombat`), นั่งสมาธิอยู่ (`Meditating`) หรือหิว/หิวน้ำหมด (`TooHungry`)
 
 ### กล้ามเนื้อล้า (Overtraining)
@@ -1016,7 +1015,7 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
 | ท่า | เล่นเมื่อ |
 |---|---|
 | `Rest` นอนพัก | `Resting = true` |
-| `Carry` แบกหิน / แบกลัง | `CarryingRock = true` หรือ `JobKind = "Delivery"` |
+| `Carry` แบกลัง | `JobKind = "Delivery"` (ยกหินไม่ใช้ท่านี้แล้ว #59) |
 | `Waterfall` ยืนใต้น้ำตก | `WaterfallTraining = true` |
 | `Fishing` ตกปลา | `FishingState` มีค่า |
 
@@ -1024,7 +1023,7 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
 
 | Prompt | ท่า |
 |---|---|
-| `BodyTrainingPrompt` ที่ `Body_PunchPost` / `Body_LiftWeights` | `Punch` (ครั้งเดียว 1.6 วิ) / `LiftWeights` |
+| `BodyTrainingPrompt` ที่ `Body_PunchPost` / `Body_LiftWeights` หรือ `Body_RockPickup` | `Punch` (ครั้งเดียว 1.6 วิ) / `LiftWeights` |
 | `GatherPrompt` ตามชนิดจุด Herb / Ore / Wood | `Gather` / `Mine` / `Chop` |
 | `CookPrompt` / `ForgePrompt` / `CatchPrompt` | `Cook` / `Forge` / `Gather` |
 | `AlchemyPrompt` | `Alchemy` (ครั้งเดียว 2.5 วิ) |
