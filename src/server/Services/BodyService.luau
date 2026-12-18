@@ -3,6 +3,7 @@
 --
 -- จุดฝึกในฉาก (คนที่ 4 วาง Part แล้วติด tag) server สร้าง ProximityPrompt ให้เอง:
 --   Body_PunchPost ชกเสาไม้ / Body_LiftWeights ยกน้ำหนัก / Body_RockPickup → Body_RockDrop แบกหินวิ่ง
+--     (กดที่ Body_RockPickup ซ้ำระหว่างแบก = วางหินคืน ไม่ได้ EXP, ผล "PutBack")
 --   Body_Waterfall (Part ครอบพื้นที่ใต้น้ำตก) ฝึกต่อเนื่อง
 -- ระบบอื่นใช้:
 --   BodyService:GrantBodyExp(player, 5, "job:delivery")  -- แบกของส่ง/ขุดแร่ (มีเพดานต่อนาที)
@@ -49,6 +50,9 @@ local BodyService = {
 }
 
 local states: { [Player]: State } = {}
+
+-- วางหินคืนได้หลังยกแล้วอย่างน้อยกี่วินาที (กันกดเบิ้ล) (#51)
+local PUT_BACK_MIN_SECONDS = 0.75
 local rng = Random.new()
 
 -- ---------------------------------------------------------------- helpers
@@ -248,6 +252,18 @@ function BodyService.UseStation(_self: any, player: Player, kind: StationKind, s
 	elseif (station.Position - root.Position).Magnitude > BodyConfig.StationMaxDistance then
 		return false, "TooFar", 0
 	end
+
+	-- กดที่จุดยกหินระหว่างแบก = วางหินคืน เลิกแบก ไม่ได้ EXP (#51: ไม่ให้ผู้เล่นค้างท่าแบก)
+	-- ไม่ติดคูลดาวน์และเงื่อนไขฝึก (หิว/ล้า) เหมือนการวางหิน
+	-- แต่ต้องแบกมาแล้วอย่างน้อย PUT_BACK_MIN_SECONDS กันกดเบิ้ลแล้ววางคืนทันทีที่ยก
+	if kind == "RockPickup" and state.Carrying then
+		if os.clock() - state.Carrying.Since < PUT_BACK_MIN_SECONDS then
+			return false, "Cooldown", 0
+		end
+		dropRock(player, state)
+		return true, "PutBack", 0
+	end
+
 	if os.clock() - (state.LastAction[kind] or 0) < def.CooldownSeconds then
 		return false, "Cooldown", 0
 	end
