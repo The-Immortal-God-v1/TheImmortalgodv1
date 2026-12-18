@@ -61,6 +61,8 @@ ActivityAnimationConfig.PromptClips = table.freeze({
 ActivityAnimationConfig.BodyTagClips = table.freeze({
 	Body_PunchPost = "Punch",
 	Body_LiftWeights = "LiftWeights",
+	-- ยกหินใช้ท่าเดียวกับยกน้ำหนัก + ก้อนหินในมือ (LiftPropController) (#59)
+	Body_RockPickup = "LiftWeights",
 } :: { [string]: ClipId })
 
 -- ชนิดจุดเก็บ (GatheringConfig.Nodes[].Kind) -> ท่า
