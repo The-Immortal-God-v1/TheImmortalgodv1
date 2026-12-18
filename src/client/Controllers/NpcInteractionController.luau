@@ -34,7 +34,7 @@ local player = Players.LocalPlayer
 
 -- ---------------------------------------------------------------- ค่าตั้ง
 
-local TALK_DISTANCE = 10 -- ระยะกด "พูดคุย" (ต่ำกว่าระยะที่ server ยอม 12 stud)
+local TALK_DISTANCE = 6 -- ระยะกด "พูดคุย" (สั้นกว่าระยะห่างระหว่าง NPC ที่ยืนเรียงกัน ~8 stud และต่ำกว่าที่ server ยอม 12 stud)
 local CLOSE_DISTANCE = 14 -- เดินห่างเกินนี้ = ปิดหน้าต่าง
 
 local THEME = {
@@ -641,6 +641,19 @@ function NpcInteractionController.Start(_self: any)
 			attachPrompt(def, instance)
 		end)
 	end
+
+	-- StreamingEnabled: Model ของ NPC มาถึง client ก่อนชิ้นส่วน (ตอนติด tag ยังไม่มี PrimaryPart)
+	-- และชิ้นส่วนถูกสร้างใหม่เมื่อ stream ออกแล้วกลับเข้ามา จึงตรวจซ้ำเป็นระยะ (มี NPC ไม่กี่ตัว ไม่หนัก)
+	task.spawn(function()
+		while true do
+			task.wait(2)
+			for _, def in NPC_DEFS do
+				for _, instance in CollectionService:GetTagged(def.Tag) do
+					attachPrompt(def, instance)
+				end
+			end
+		end
+	end)
 
 	DataController.Changed:Connect(function(section: string)
 		if current and (section == "Currency" or section == "Inventory" or section == "Talent" or section == "Sect") then
