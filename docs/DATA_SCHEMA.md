@@ -429,6 +429,11 @@ ShopService:GetTalentUpgradeCost(currentTier) -- ราคาไปขั้น�
   - `SectJoin` ใช้ NPC ของสำนักที่จะสมัคร
   - ตัวอื่นใช้ NPC ของสำนักตัวเอง ถ้ายังไม่มีสำนักได้ `NotMember`
 - **คนที่ 4:** ติด tag `Sect_<FactionId>` ที่ NPC แต่ละสำนัก
+- **NPC สำนักคือผู้รับสมัคร ไม่ใช่เจ้าสำนัก / ราชา / ผู้นำ** (Issue #47) ชื่ออยู่ใน `SectConfig.Factions[].RecruiterName` และใช้เป็นชื่อหน้าต่าง / ปุ่มกด E
+  - สำนักกระบี่อมตะ, สำนักเทพโอสถ, สำนักมารสวรรค์ → **ผู้อาวุโส**ของสำนัก
+  - ราชวงศ์หมิง → **ขุนนาง**ราชวงศ์หมิง
+  - สำนักพุทธ → **พระลูกวัด**สำนักพุทธ
+  - คนที่ 4 / 5: ตั้งชื่อและหน้าตาโมเดล NPC ให้ตรง (ไม่ใช่ชุดเจ้าสำนักหรือฮ่องเต้)
 - **คนที่ 5:** อ่าน `SectConfig` / `SectMath` ฝั่ง client เพื่อแสดงเกณฑ์ ราคา ยศ และเวลาเบี้ยเลี้ยง แล้วเรียก Remote
 
 **`reason` ที่เป็นไปได้:** `Ok`, `InvalidRequest`, `UnknownFaction`, `AlreadyMember`, `NotEligible`, `RejoinCooldown`, `Insufficient`, `NotMember`, `NeedConfirm`, `MaxRank`, `NeedTalent`, `NeedContribution`, `StipendNotReady`, `NeedActivity`, `NotAccepted`, `InvalidQuantity`, `NotEnoughItems`, `Overflow`, `TooFar`, `NoCharacter` และเหตุผลจาก DataService
