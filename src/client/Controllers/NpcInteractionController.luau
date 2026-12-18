@@ -100,7 +100,8 @@ end
 table.insert(NPC_DEFS, { Kind = "Exchange", Tag = CurrencyConfig.ExchangePointTag, Arg = "", Title = "จุดแลกเงิน" } :: any)
 table.insert(NPC_DEFS, { Kind = "BlackMarket", Tag = ShopConfig.BlackMarket.Tag, Arg = "", Title = ShopConfig.BlackMarket.DisplayName } :: any)
 for factionId, def in SectConfig.Factions :: any do
-	table.insert(NPC_DEFS, { Kind = "Sect", Tag = def.Tag, Arg = factionId, Title = def.DisplayName } :: any)
+	-- NPC สำนักคือผู้รับสมัคร (ผู้อาวุโส / ขุนนาง / พระลูกวัด) ไม่ใช่เจ้าสำนัก
+	table.insert(NPC_DEFS, { Kind = "Sect", Tag = def.Tag, Arg = factionId, Title = def.RecruiterName } :: any)
 end
 
 -- ---------------------------------------------------------------- helpers

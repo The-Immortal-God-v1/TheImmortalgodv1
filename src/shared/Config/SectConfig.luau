@@ -10,6 +10,8 @@ export type TalentRequirement = { [string]: number } -- เช่น { Spiritual
 export type FactionDef = {
 	Id: string,
 	DisplayName: string,
+	-- NPC ที่รับสมัครศิษย์ ไม่ใช่เจ้าสำนัก / ราชา / ผู้นำ (ผู้อาวุโส, ขุนนาง, พระลูกวัด)
+	RecruiterName: string,
 	Direction: string,
 	Tag: string, -- tag ของ NPC สำนักในฉาก (คนที่ 4 ติด)
 	-- เข้าได้ถ้าผ่าน "อย่างน้อย 1 ทางเลือก" (แต่ละทางเลือกต้องครบทุกเงื่อนไข)
@@ -31,6 +33,7 @@ SectConfig.Factions = table.freeze({
 	ImmortalSword = faction({
 		Id = "ImmortalSword",
 		DisplayName = "สำนักกระบี่อมตะ",
+		RecruiterName = "ผู้อาวุโสสำนักกระบี่อมตะ",
 		Direction = "เหนือ",
 		Tag = "Sect_ImmortalSword",
 		Requirements = { { SpiritualRoot = 1 } },
@@ -40,6 +43,7 @@ SectConfig.Factions = table.freeze({
 	DivineMedicine = faction({
 		Id = "DivineMedicine",
 		DisplayName = "สำนักเทพโอสถ",
+		RecruiterName = "ผู้อาวุโสสำนักเทพโอสถ",
 		Direction = "ใต้",
 		Tag = "Sect_DivineMedicine",
 		Requirements = { { SpiritualRoot = 2 }, { SpiritualRoot = 1, Physique = 1 } },
@@ -49,6 +53,7 @@ SectConfig.Factions = table.freeze({
 	HeavenlyDemon = faction({
 		Id = "HeavenlyDemon",
 		DisplayName = "สำนักมารสวรรค์",
+		RecruiterName = "ผู้อาวุโสสำนักมารสวรรค์",
 		Direction = "ตะวันตก",
 		Tag = "Sect_HeavenlyDemon",
 		Requirements = { { Bloodline = 1 } },
@@ -58,6 +63,7 @@ SectConfig.Factions = table.freeze({
 	MingDynasty = faction({
 		Id = "MingDynasty",
 		DisplayName = "ราชวงศ์หมิง",
+		RecruiterName = "ขุนนางราชวงศ์หมิง",
 		Direction = "ตะวันออก",
 		Tag = "Sect_MingDynasty",
 		Requirements = { { Bone = 1 } },
@@ -67,6 +73,7 @@ SectConfig.Factions = table.freeze({
 	Buddhist = faction({
 		Id = "Buddhist",
 		DisplayName = "สำนักพุทธ",
+		RecruiterName = "พระลูกวัดสำนักพุทธ",
 		Direction = "ตะวันออกเฉียงเหนือ",
 		Tag = "Sect_Buddhist",
 		Requirements = { { Physique = 1 } },
