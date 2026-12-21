@@ -1040,6 +1040,8 @@ LifeService:SetSpeedModifier(player, "ชื่อระบบ", 0.8)  -- ปร
 
 ## 22. การทดสอบ
 
+> **กันระบบเก่าพังซ้ำ:** ดู [docs/TESTING.md](TESTING.md) — smoke test ใน Studio (`tests/smoke/`) และ CI บน GitHub (#61)
+
 **ตรวจได้โดยไม่ต้องเปิด Studio**
 - `rojo build default.project.json -o <ไฟล์ทดสอบ>.rbxlx`
 - ตรวจ type ด้วย luau-lsp

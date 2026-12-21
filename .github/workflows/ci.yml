@@ -1,0 +1,43 @@
+# ตรวจอัตโนมัติทุก PR และทุก push เข้า main (Issue #61)
+# ใช้เครื่องมือเวอร์ชันเดียวกับเครื่องทีม: rojo 7.8.0 (aftman.toml), luau-lsp 1.71.0
+# ตรวจได้: โปรเจกต์ build ได้, type ถูกทั้ง src/ — ตรวจพฤติกรรมในเกมไม่ได้ (ใช้ tests/smoke ใน Studio, ดู docs/TESTING.md)
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rojo 7.8.0
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -sSL -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.8.0/rojo-7.8.0-linux-x86_64.zip
+          unzip -q -o rojo.zip -d "$HOME/bin"
+          chmod +x "$HOME/bin/rojo"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Install luau-lsp 1.71.0
+        run: |
+          curl -sSL -o luau-lsp.zip https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.71.0/luau-lsp-linux-x86_64.zip
+          unzip -q -o luau-lsp.zip -d "$HOME/bin"
+          chmod +x "$HOME/bin/luau-lsp"
+          curl -sSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.71.0/scripts/globalTypes.PluginSecurity.d.luau
+
+      - name: Rojo build
+        run: rojo build default.project.json -o build-check.rbxlx
+
+      - name: Rojo sourcemap
+        run: rojo sourcemap default.project.json -o sourcemap.json --include-non-scripts
+
+      - name: Type check (luau-lsp)
+        run: luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=globalTypes.d.luau --no-strict-dm-types src
